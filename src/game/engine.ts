@@ -1267,7 +1267,7 @@ export class CubeEngine {
     this.cubeRoot.add(nucleo.group);
 
     const plastic = new MeshPhysicalMaterial({
-      color: "#ffffff",
+      color: "#000000",
       metalness: 0.0,
       roughness: 0.35,
       clearcoat: 1.0,
@@ -1468,11 +1468,17 @@ export class CubeEngine {
         G: "#009b48",
         B: "#0057d9",
       },
-      neon: { R: "#ff003c", O: "#ff7b00", W: "#f0f0f0", Y: "#ffee00", G: "#00ff41", B: "#00b3ff" },
+      neon: { 
+        R: "#ff003c", 
+        O: "#ff7b00", 
+        W: "#ffffff", 
+        Y: "#ffee00", 
+        G: "#00ff41", 
+        B: "#00b3ff" },
       pastel: {
         R: "#ff5353",
         O: "#ffa502",
-        W: "#f1f2f6",
+        W: "#ffffff",
         Y: "#ffe05e",
         G: "#33ff87",
         B: "#74d1ff",
@@ -1480,7 +1486,7 @@ export class CubeEngine {
       halloween: {
         R: "#ff3300",
         O: "#ff8c00",
-        W: "#e0e0e0",
+        W: "#ffffff",
         Y: "#ffcc00",
         G: "#00cc44",
         B: "#0053cc",

@@ -9,14 +9,3 @@ export const FACE_HEX: Record<FaceColor, string> = {
   G: "#009b48",
   B: "#0057d9",
 };
-
-export const CONFETTI_HEX = [
-  FACE_HEX.R,
-  FACE_HEX.O,
-  FACE_HEX.W,
-  FACE_HEX.Y,
-  FACE_HEX.G,
-  FACE_HEX.B,
-  "#f0b429",
-  "#3ecfc2",
-];
