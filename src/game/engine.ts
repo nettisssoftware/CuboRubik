@@ -25,6 +25,7 @@ import {
   applyQuarters,
   createSolved,
   faceColor,
+  hasDistinctFaceColors,
   isSolved,
   makeScramble,
   rotateAround,
@@ -1267,11 +1268,11 @@ export class CubeEngine {
     this.cubeRoot.add(nucleo.group);
 
     const plastic = new MeshPhysicalMaterial({
-      color: "#000000",
-      metalness: 0.0,
-      roughness: 0.35,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.1,
+      color: "#ffffff",
+      metalness: 0.18,
+      roughness: 0.24,
+      clearcoat: 0.95,
+      clearcoatRoughness: 0.14,
     });
     this.mats.push(plastic);
 
@@ -1279,10 +1280,10 @@ export class CubeEngine {
     for (const [id, hex] of Object.entries(FACE_HEX)) {
       const mat = new MeshPhysicalMaterial({
         color: hex,
-        roughness: 0.35,
-        metalness: 0.0,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.1,
+        roughness: 0.24,
+        metalness: 0.12,
+        clearcoat: 0.9,
+        clearcoatRoughness: 0.14,
       });
       stickerMats.set(id, mat);
       this.mats.push(mat);
@@ -1309,10 +1310,10 @@ export class CubeEngine {
           mat = new MeshPhysicalMaterial({
             color: "#ffffff",
             map: this.logoTexture,
-            roughness: 0.35,
-            metalness: 0.0,
-            clearcoat: 1.0,
-            clearcoatRoughness: 0.1,
+            roughness: 0.24,
+            metalness: 0.12,
+            clearcoat: 0.9,
+            clearcoatRoughness: 0.14,
           });
 
           // Registrar el material para su gestión.
@@ -1347,6 +1348,20 @@ export class CubeEngine {
 
         face.add(sticker);
         mesh.add(face);
+      }
+
+      if (activeFaces === 1) {
+        const centerAxis = data.home.findIndex((value) => value !== 0);
+        const centerSign = data.home[centerAxis]!;
+        const arm = nucleo.arms[`${centerAxis}:${centerSign}`];
+        if (arm) {
+          arm.position.set(
+            -data.home[0] * SPACING,
+            -data.home[1] * SPACING,
+            -data.home[2] * SPACING,
+          );
+          mesh.add(arm);
+        }
       }
 
       this.cubeRoot.add(mesh);
@@ -1522,6 +1537,11 @@ export class CubeEngine {
   }
 
   public setCustomColors(colors: Record<string, string>) {
+    if (!hasDistinctFaceColors(colors)) {
+      console.warn("Paleta personalizada rechazada: cada cara necesita un ID y un HEX válido y visualmente distinto.");
+      return;
+    }
+
     this.currentTheme = "custom";
     this.currentCustomColors = colors;
     this.applyCustomColors(colors);

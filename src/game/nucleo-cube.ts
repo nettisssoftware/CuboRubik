@@ -54,6 +54,7 @@ const CORE_RADIUS = 0.74;
 
 export type NucleoBuild = {
   group: Group;
+  arms: Record<string, Group>;
   geometries: BufferGeometry[];
   materials: Material[];
 };
@@ -73,15 +74,16 @@ export function createNucleoCore(): NucleoBuild {
   const geometries: BufferGeometry[] = [];
   const materials: Material[] = [];
   const group = new Group();
+  const arms: Record<string, Group> = {};
   group.name = "nucleo-gan";
   group.userData.isNucleo = true;
 
   const glass = new MeshPhysicalMaterial({
-    color: "#000000",
-    roughness: 0.06,
-    metalness: 0,
+    color: "#ffffff",
+    roughness: 0.22,
+    metalness: 0.12,
     clearcoat: 1,
-    clearcoatRoughness: 0.08,
+    clearcoatRoughness: 0.14,
   });
   const crossMat = new MeshPhysicalMaterial({
     color: "#f4f8fb",
@@ -199,10 +201,12 @@ export function createNucleoCore(): NucleoBuild {
     placeOnAxis(nose, dir, 1.15);
     arm.add(nose);
 
-    group.add(arm);
+    const axis = Math.abs(dir.x) === 1 ? 0 : Math.abs(dir.y) === 1 ? 1 : 2;
+    const sign = Math.sign(dir.x || dir.y || dir.z);
+    arms[`${axis}:${sign}`] = arm;
   }
 
-  return { group, geometries, materials };
+  return { group, arms, geometries, materials };
 }
 
 function placeOnAxis(mesh: Mesh, dir: Vector3, distance: number) {
