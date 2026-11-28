@@ -77,14 +77,9 @@ export function createNucleoCore(): NucleoBuild {
   group.userData.isNucleo = true;
 
   const glass = new MeshPhysicalMaterial({
-    color: "#d7ecff",
+    color: "#000000",
     roughness: 0.06,
     metalness: 0,
-    transparent: true,
-    opacity: 0.22,
-    depthWrite: false,
-    emissive: "#8ec8ff",
-    emissiveIntensity: 0.18,
     clearcoat: 1,
     clearcoatRoughness: 0.08,
   });
