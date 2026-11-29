@@ -28,7 +28,7 @@ function ContactPage() {
       <h2>Agradecimientos</h2>
       <p>En primer lugar, agradezco a Dios, por ser fuente de inspiración, fortaleza y guía durante el desarrollo de este proyecto.</p>
       <p>También reconocer el apoyo de las herramientas de inteligencia artificial utilizadas durante el proceso creativo y técnico como lo es DeepSeek y Chat GPT. En particular, Grok AI, desarrollado por xAI (Actualmente SpaceX), colaboró como asistente en la exploración de ideas, documentación, revisión y razonamiento técnico. La dirección del proyecto, las decisiones finales y su mantenimiento corresponden a Nettiss Software.</p>
-      <p>Gracias también a quienes prueban el simulador, comunican errores y acompañan su evolución. En éste proyecto solo trabaja una sola persona/Desarrollador. Como se mencionó arriba, me ayudo de laa herramientas de IAs para llevar a cabo éste proyecto y en funcionamiento, poseo limitado conocimiento por lo que no se garantiza una estabilidad del juego.</p>
+      <p>Gracias también a quienes prueban el simulador, comunican errores y acompañan su evolución. En éste proyecto solo trabaja una sola persona/Desarrollador. Como se mencionó arriba, me ayudo de las herramientas de IAs para llevar a cabo éste proyecto y en funcionamiento, poseo limitado conocimiento por lo que no se garantiza una estabilidad del juego.</p>
 
       <h2>Tecnologías utilizadas</h2>
       <p>Zun Cube Simulator se construye con tecnologías web y de gráficos 3D. Puedes consultar sus páginas oficiales:</p>
