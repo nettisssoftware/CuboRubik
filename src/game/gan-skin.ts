@@ -175,7 +175,7 @@ function extrudeBody(loop: Pt[], depth: number): ExtrudeGeometry {
     curveSegments: 4,
   });
 
-  geo.translate(0, 0, -depth - 0.05);
+  geo.translate(0, 0, -depth - 0.04);
 
   return geo;
 }

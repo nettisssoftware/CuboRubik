@@ -1269,13 +1269,10 @@ export class CubeEngine {
 
     const plastic = new MeshPhysicalMaterial({
       color: "#efe0ca",
-      transmission: 1.0,
-      thickness: 0.5,
+      transparent: true,
+      opacity: 0.6,
       roughness: 0.15,
       metalness: 0.0,
-      ior: 1.5,
-      transparent: true,
-      opacity: 1.0,
       clearcoat: 1.0,
       clearcoatRoughness: 0.05,
       envMapIntensity: 1.2,
