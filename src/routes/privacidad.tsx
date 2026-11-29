@@ -25,7 +25,7 @@ function PrivacyPage() {
       <p>El proyecto no publica en esta página un domicilio comercial o una dirección física. El correo indicado es el canal de contacto disponible.</p>
 
       <h2>2. Información que guarda el simulador en tu dispositivo</h2>
-      <p>El juego utiliza el almacenamiento local del navegador (<code>localStorage</code>) para recordar tus preferencias y, si activas la opción correspondiente, tu partida. La clave utilizada actualmente es <code>cubix_settings</code>.</p>
+      <p>El juego utiliza el almacenamiento local del navegador (<code>localStorage</code>) para recordar tus preferencias y, si activas la opción correspondiente, tu partida. La clave utilizada actualmente es <code>zun_cube_settings</code>.</p>
       <ul>
         <li>Preferencias: efectos de sonido, animaciones reducidas, sensibilidad de cámara y piezas, tema, vibración háptica y colores personalizados.</li>
         <li>Progreso de juego: historial de movimientos y estado de la partida, cuando «Guardar progreso local» está activado.</li>
@@ -62,8 +62,6 @@ function PrivacyPage() {
 
       <h2>9. Cambios en esta política</h2>
       <p>Esta política puede modificarse cuando cambien las funciones del juego, los proveedores o las normas aplicables. La fecha de actualización se mostrará al comienzo de esta página. Los cambios importantes se reflejarán en esta misma dirección.</p>
-
-      <div className="legal-note">Esta información describe la implementación revisada del proyecto a la fecha indicada. No constituye asesoramiento jurídico ni una certificación de cumplimiento legal. Si se incorporan cuentas, analítica, publicidad, pagos o sincronización en la nube, será necesario revisar y ampliar esta política.</div>
     </LegalPage>
   );
 }

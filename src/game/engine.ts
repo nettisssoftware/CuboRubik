@@ -77,7 +77,7 @@ type Anim = {
   sound: boolean;
 };
 
-const SPACING = 1.03;
+const SPACING = 1.02;
 const AXIS_VEC = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
 
 const TURN_MS = 0.16;
@@ -1268,7 +1268,7 @@ export class CubeEngine {
     this.cubeRoot.add(nucleo.group);
 
     const plastic = new MeshPhysicalMaterial({
-      color: "#ffffff",
+      color: "#1e1e1e",
       metalness: 0.18,
       roughness: 0.24,
       clearcoat: 0.95,
