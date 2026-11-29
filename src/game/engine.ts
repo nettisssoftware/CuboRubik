@@ -77,7 +77,7 @@ type Anim = {
   sound: boolean;
 };
 
-const SPACING = 1.02;
+const SPACING = 1.03;
 const AXIS_VEC = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
 
 const TURN_MS = 0.16;
@@ -1268,11 +1268,18 @@ export class CubeEngine {
     this.cubeRoot.add(nucleo.group);
 
     const plastic = new MeshPhysicalMaterial({
-      color: "#1e1e1e",
-      metalness: 0.18,
-      roughness: 0.24,
-      clearcoat: 0.95,
-      clearcoatRoughness: 0.14,
+      color: "#efe0ca",
+      transmission: 1.0,
+      thickness: 0.5,
+      roughness: 0.15,
+      metalness: 0.0,
+      ior: 1.5,
+      transparent: true,
+      opacity: 1.0,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05,
+      envMapIntensity: 1.2,
+      side: 2,
     });
     this.mats.push(plastic);
 
@@ -1483,13 +1490,14 @@ export class CubeEngine {
         G: "#009b48",
         B: "#0057d9",
       },
-      neon: { 
-        R: "#ff003c", 
-        O: "#ff7b00", 
-        W: "#ffffff", 
-        Y: "#ffee00", 
-        G: "#00ff41", 
-        B: "#00b3ff" },
+      neon: {
+        R: "#ff003c",
+        O: "#ff7b00",
+        W: "#ffffff",
+        Y: "#ffee00",
+        G: "#00ff41",
+        B: "#00b3ff",
+      },
       pastel: {
         R: "#ff5353",
         O: "#ffa502",
@@ -1538,7 +1546,9 @@ export class CubeEngine {
 
   public setCustomColors(colors: Record<string, string>) {
     if (!hasDistinctFaceColors(colors)) {
-      console.warn("Paleta personalizada rechazada: cada cara necesita un ID y un HEX válido y visualmente distinto.");
+      console.warn(
+        "Paleta personalizada rechazada: cada cara necesita un ID y un HEX válido y visualmente distinto.",
+      );
       return;
     }
 
