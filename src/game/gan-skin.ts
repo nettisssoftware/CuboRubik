@@ -26,7 +26,7 @@ const BEVEL_SIZE = 0.012;
 const BEVEL_SEGMENTS = 2;
 const BODY_CLEARANCE = 0.005; // Holgura técnica entre el cuerpo y la cara posterior del sticker
 const R = 0.25; // Radio de las esquinas redondeadas
-const SAG = 0.18; // Profundidad del "mordisco" cóncavo de las aristas
+const SAG = 0.12; // Profundidad del "mordisco" cóncavo de las aristas
 const CORNER_RADIUS = 0.04; // Radio uniforme de las esquinas
 
 type Pt = [number, number];
@@ -175,7 +175,7 @@ function extrudeBody(loop: Pt[], depth: number): ExtrudeGeometry {
     curveSegments: 4,
   });
 
-  geo.translate(0, 0, -depth - 0.04);
+  geo.translate(0, 0, -depth - 0.09);
 
   return geo;
 }
@@ -245,7 +245,7 @@ function shellAnchor(kind: TileKind, out: Vector3) {
 function extrudeSticker(loop: Pt[]): ExtrudeGeometry {
   const shape = shapeFrom(loop);
   const geo = new ExtrudeGeometry(shape, {
-    depth: 0.04, // 1. Más grosor (relieve negativo profundo)
+    depth: 0.09, // 1. Más grosor (relieve negativo profundo)
     bevelEnabled: true, // 2. Biselado activado
     bevelThickness: 0.04, // 3. Bisel sutil
     bevelSize: 0.04,
@@ -254,7 +254,7 @@ function extrudeSticker(loop: Pt[]): ExtrudeGeometry {
   });
   // 4. Empujamos el sticker hacia adentro (relieve negativo puro)
   // Su cara frontal queda en Z=0, al ras.
-  geo.translate(0, 0, -0.03);
+  geo.translate(0, 0, -0.08);
   return geo;
 }
 
