@@ -1268,17 +1268,19 @@ export class CubeEngine {
     this.cubeRoot.add(nucleo.group);
 
     const plastic = new MeshPhysicalMaterial({
-      color: "#efe0ca",
-      transparent: true,
-      opacity: 0.6,
-      roughness: 0.15,
-      metalness: 0.0,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.05,
-      envMapIntensity: 1.2,
-      side: 2,
-    });
-    this.mats.push(plastic);
+  color: "#efe0ca",
+  thickness: 0.5,
+  roughness: 0.15,
+  metalness: 0.0,
+  ior: 1.5,
+  transparent: true,
+  opacity: 1.0,
+  clearcoat: 1.0,
+  clearcoatRoughness: 0.05,
+  envMapIntensity: 1.2,
+  side: 2,
+});
+this.mats.push(plastic);
 
     const stickerMats = new Map<string, MeshPhysicalMaterial>();
     for (const [id, hex] of Object.entries(FACE_HEX)) {
