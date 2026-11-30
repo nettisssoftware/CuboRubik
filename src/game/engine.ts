@@ -671,14 +671,11 @@ export class CubeEngine {
       clearcoatRoughness: 0.22,
     });
     const lidMaterial = new MeshPhysicalMaterial({
-      color: "#eaf4ff",
+      color: "#ff2424",
       roughness: 0.16,
       metalness: 0,
       clearcoat: 1,
       clearcoatRoughness: 0.08,
-      transparent: true,
-      opacity: 0.24,
-      depthWrite: false,
       side: DoubleSide,
     });
     const hingeMaterial = new MeshPhysicalMaterial({
@@ -1268,7 +1265,7 @@ export class CubeEngine {
     this.cubeRoot.add(nucleo.group);
 
     const plastic = new MeshPhysicalMaterial({
-      color: "#efe0ca",
+      color: "#23ff44",
       thickness: 0.5,
       roughness: 0.15,
       metalness: 0.0,
