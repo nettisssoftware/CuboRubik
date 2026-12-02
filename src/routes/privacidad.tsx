@@ -38,8 +38,8 @@ function PrivacyPage() {
       <p>El código de estilos solicita tipografías a Google Fonts. Para entregar esos recursos, el navegador se conecta a servidores de Google y transmite la información técnica necesaria para la conexión, incluida la dirección IP. Puedes consultar la <a href="https://developers.google.com/fonts/faq" target="_blank" rel="noreferrer">información de privacidad de Google Fonts</a> y la <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Política de privacidad de Google</a>.</p>
       <p>La implementación actual no incorpora herramientas propias de analítica, píxeles publicitarios ni SDK de publicidad. No se venden datos personales ni se utilizan los ajustes locales del cubo para crear perfiles publicitarios.</p>
 
-      <h2>4. Cuentas, cookies y autenticación</h2>
-      <p>El simulador no exige crear una cuenta ni iniciar sesión para jugar. El código fuente incluye infraestructura técnica de autenticación (Better Auth), pero la interfaz actual no presenta un formulario de registro o acceso. Si una ruta o integración de autenticación llegara a utilizarse, ese flujo podría procesar identificadores de cuenta, datos recibidos del proveedor de identidad y cookies de sesión según la configuración activa. Antes de ofrecer el inicio de sesión como función de usuario, esta política deberá detallar los proveedores, finalidades, datos tratados y plazos correspondientes.</p>
+      <h2>4. Cuentas y datos de usuario</h2>
+      <p>El simulador no requiere crear una cuenta ni iniciar sesión. Los ajustes y el progreso de juego se guardan localmente en el almacenamiento del navegador del dispositivo. La versión actual no incorpora cuentas de usuario ni sincronización de partidas en la nube.</p>
 
       <h2>5. Finalidades y conservación</h2>
       <ul>
