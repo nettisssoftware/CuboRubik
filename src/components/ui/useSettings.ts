@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { isValidSavedGame, type SavedGameState } from "@/game/cube-math";
 
 export type FaceColor = { R: string; O: string; W: string; Y: string; G: string; B: string };
-export type SavedGame = {
-  history: { axis: 0 | 1 | 2; layer: -1 | 0 | 1; quarters: number }[];
-  phase: "playing" | "won";
-};
+export type SavedGame = SavedGameState;
 export type SavedBoxState = { removed: boolean; lidOpen: boolean };
 export type GameSettings = {
   sfxEnabled: boolean;
@@ -54,12 +52,7 @@ function readSettings(): GameSettings {
     const parsed = JSON.parse(raw) as Partial<GameSettings>;
     const saveProgress = typeof parsed.saveProgress === "boolean" ? parsed.saveProgress : true;
     const savedGame =
-      saveProgress &&
-      parsed.savedGame &&
-      Array.isArray(parsed.savedGame.history) &&
-      (parsed.savedGame.phase === "playing" || parsed.savedGame.phase === "won")
-        ? parsed.savedGame
-        : null;
+      saveProgress && isValidSavedGame(parsed.savedGame) ? parsed.savedGame : null;
 
     return {
       sfxEnabled:

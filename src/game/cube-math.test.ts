@@ -5,6 +5,8 @@ import {
   applyQuarters,
   createSolved,
   isSolved,
+  isValidMoveHistory,
+  isValidSavedGame,
   makeScramble,
   orientationDet,
   rotate90,
@@ -118,4 +120,43 @@ test("middle-slice turns still have a solvable color check", () => {
   applyMove(fresh, { axis: 1, layer: 0, dir: 1 });
   applyMove(fresh, { axis: 0, layer: 0, dir: -1 });
   assert.equal(isSolved(fresh), true);
+});
+
+test("saved move histories accept only valid axes, layers and quarter turns", () => {
+  assert.equal(
+    isValidMoveHistory([
+      { axis: 0, layer: -1, quarters: 1 },
+      { axis: 1, layer: 0, quarters: -2 },
+      { axis: 2, layer: 1, quarters: 2 },
+    ]),
+    true,
+  );
+
+  for (const invalid of [
+    null,
+    {},
+    [{ axis: 3, layer: 0, quarters: 1 }],
+    [{ axis: 0, layer: 2, quarters: 1 }],
+    [{ axis: 0, layer: 0, quarters: 0 }],
+    [{ axis: 0, layer: 0, quarters: 3 }],
+    [{ axis: 0, layer: 0, quarters: 1.5 }],
+    [{ axis: 0, layer: 0, quarters: Number.NaN }],
+    [{ axis: "x", layer: 0, quarters: 1 }],
+  ]) {
+    assert.equal(isValidMoveHistory(invalid), false);
+  }
+});
+
+test("saved game validation requires a valid phase and a valid move history", () => {
+  assert.equal(
+    isValidSavedGame({
+      history: [{ axis: 1, layer: 1, quarters: 1 }],
+      phase: "playing",
+    }),
+    true,
+  );
+  assert.equal(isValidSavedGame({ history: [], phase: "won" }), true);
+  assert.equal(isValidSavedGame({ history: [], phase: "ready" }), false);
+  assert.equal(isValidSavedGame({ history: [{ axis: 8, layer: 0, quarters: 1 }], phase: "playing" }), false);
+  assert.equal(isValidSavedGame(null), false);
 });
