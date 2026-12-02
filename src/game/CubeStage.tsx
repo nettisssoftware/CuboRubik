@@ -64,6 +64,7 @@ function Scene(props: Props) {
     const down = (event: PointerEvent) => engine.onPointerDown(event);
     const move = (event: PointerEvent) => engine.onPointerMove(event);
     const up = (event: PointerEvent) => engine.onPointerUp(event);
+    const cancel = (event: PointerEvent) => engine.onPointerCancel(event);
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
       engine.onWheel(event);
@@ -73,7 +74,7 @@ function Scene(props: Props) {
     element.addEventListener("pointerdown", down);
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", up);
+    window.addEventListener("pointercancel", cancel);
     element.addEventListener("wheel", wheel, { passive: false });
     element.addEventListener("contextmenu", preventMenu);
     element.addEventListener("touchmove", preventTouchScroll, { passive: false });
@@ -82,7 +83,7 @@ function Scene(props: Props) {
       element.removeEventListener("pointerdown", down);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", up);
+      window.removeEventListener("pointercancel", cancel);
       element.removeEventListener("wheel", wheel);
       element.removeEventListener("contextmenu", preventMenu);
       element.removeEventListener("touchmove", preventTouchScroll);
@@ -125,7 +126,7 @@ export function CubeStage(props: Props) {
     <Canvas
       shadows
       dpr={[1, 3]}
-      camera={{ fov: 32, near: 1, far: 50, position: [4, 3.2, 10] }}
+      camera={{ fov: 32, near: 1, far: 100, position: [4, 3.2, 10] }}
       gl={{
         antialias: true,
         alpha: true,

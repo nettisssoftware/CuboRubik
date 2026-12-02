@@ -11,7 +11,6 @@ import {
   MeshPhysicalMaterial,
   Object3D,
   PerspectiveCamera,
-  PointLight,
   Quaternion,
   Raycaster,
   Scene,
@@ -29,14 +28,16 @@ import {
   isSolved,
   makeScramble,
   rotateAround,
+  isValidSavedGame,
   type Axis,
   type Cubie,
   type Dir,
   type Layer,
   type Move,
+  type MoveHistoryEntry,
   type Vec3,
 } from "./cube-math";
-import { createGanGeometries, GAN_LIFT, ganRoll } from "./gan-skin";
+import { createGanGeometries, ganRoll } from "./gan-skin";
 import { createNucleoCore } from "./nucleo-cube";
 import { FACE_HEX } from "./palette";
 
@@ -83,17 +84,20 @@ const AXIS_VEC = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 
 const TURN_MS = 0.16;
 const SCRAMBLE_MS = 0.092;
 const CASE_HIDDEN_Y = -6.2;
+const MIN_USER_ZOOM = 0.65;
+const MAX_USER_ZOOM = 1.8;
 
 class Sfx {
   private ctx: AudioContext | null = null;
   private enabled = true;
+  private disposed = false;
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
   }
 
   unlock() {
-    if (!this.enabled) return;
+    if (!this.enabled || this.disposed) return;
     try {
       const AC =
         window.AudioContext ||
@@ -149,6 +153,17 @@ class Sfx {
     this.tone(125, 0.055, "square", 0.035);
     this.tone(390, 0.035, "triangle", 0.018, 0.008);
   }
+
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+
+    const context = this.ctx;
+    this.ctx = null;
+    if (context && context.state !== "closed") {
+      void context.close().catch(() => undefined);
+    }
+  }
 }
 
 export class CubeEngine {
@@ -203,14 +218,12 @@ export class CubeEngine {
   private queue: Move[] = [];
   private anim: Anim | null = null;
 
-  // Textura del logo protegida
+  // Textura del logo y recurso de imagen asíncrono.
   private readonly logoTexture: Texture;
+  private logoImage: HTMLImageElement | null = null;
+  private disposed = false;
 
-  private history: {
-    axis: Axis;
-    layer: Layer;
-    quarters: number;
-  }[] = [];
+  private history: MoveHistoryEntry[] = [];
 
   private retries = 0;
   private announcedMove = false;
@@ -299,9 +312,15 @@ export class CubeEngine {
 
     // 2. CARGA ASÍNCRONA DEL LOGO
     const img = new Image();
+    this.logoImage = img;
 
     img.onload = () => {
-      // El logo ocupará el 60 % de la superficie.
+      this.logoImage = null;
+      img.onload = null;
+      img.onerror = null;
+      if (this.disposed) return;
+
+      // El logo ocupará el 90 % de la superficie.
       const logoSize = 512 * 0.9;
       const offset = (512 - logoSize) / 2;
 
@@ -313,7 +332,10 @@ export class CubeEngine {
     };
 
     img.onerror = () => {
-      console.error("No se pudo cargar /zun-logo.png");
+      this.logoImage = null;
+      img.onload = null;
+      img.onerror = null;
+      if (!this.disposed) console.error("No se pudo cargar /zun-logo.png");
     };
 
     img.src = "/zun-logo.png";
@@ -344,7 +366,7 @@ export class CubeEngine {
     const distH = bound / (tanH * fill);
 
     this.fitDist = Math.max(distV, distH);
-    this.targetRadius = this.fitDist * this.userZoom;
+    this.setUserZoom(this.userZoom);
   }
 
   tick(dt: number) {
@@ -516,14 +538,68 @@ export class CubeEngine {
     }
   }
 
-  onWheel(e: WheelEvent) {
-    const factor = e.deltaY > 0 ? 1.08 : 0.92;
+  onPointerCancel(e: PointerEvent) {
+    if (!this.pointers.delete(e.pointerId)) return;
 
-    this.userZoom = this.userZoom * factor;
+    // A cancelled pointer is not a successful release: return any active slice.
+    this.cancelSlice(false);
+    this.pendingPiece = null;
+    this.downOnCube = false;
+    this.downButton = -1;
+    this.downAt = 0;
+    this.pinch = null;
+    this.vTheta = 0;
+    this.vPhi = 0;
+
+    if (this.pointers.size >= 2) {
+      this.mode = "pinch";
+      this.capturePinch();
+      this.orbiting = true;
+      return;
+    }
+
+    if (this.pointers.size === 1) {
+      const remaining = this.pointers.values().next().value;
+      this.mode = "orbit";
+      this.orbiting = true;
+      if (remaining) {
+        this.downX = remaining.x;
+        this.downY = remaining.y;
+      }
+      return;
+    }
+
+    this.mode = "none";
+    this.orbiting = false;
+    this.autoResumeAt = performance.now() + 1400;
+  }
+
+  onWheel(e: WheelEvent) {
+    if (!Number.isFinite(e.deltaY) || e.deltaY === 0) return;
+
+    const factor = e.deltaY > 0 ? 1.08 : 0.92;
+    this.setUserZoom(this.userZoom * factor);
+  }
+
+  private setUserZoom(value: number) {
+    if (!Number.isFinite(value)) return;
+
+    this.userZoom = Math.min(MAX_USER_ZOOM, Math.max(MIN_USER_ZOOM, value));
     this.targetRadius = this.fitDist * this.userZoom;
   }
 
   dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+
+    if (this.logoImage) {
+      this.logoImage.onload = null;
+      this.logoImage.onerror = null;
+      this.logoImage = null;
+    }
+    this.logoTexture.dispose();
+    this.sfx.dispose();
+
     if (this.cubeTapTimer !== null) {
       window.clearTimeout(this.cubeTapTimer);
       this.cubeTapTimer = null;
@@ -1106,7 +1182,7 @@ export class CubeEngine {
     const b = pts[1]!;
 
     this.pinch = {
-      dist: Math.hypot(a.x - b.x, a.y - b.y),
+      dist: Math.max(8, Math.hypot(a.x - b.x, a.y - b.y)),
       midX: (a.x + b.x) / 2,
       midY: (a.y + b.y) / 2,
       zoom: this.userZoom,
@@ -1131,8 +1207,7 @@ export class CubeEngine {
     const midX = (a.x + b.x) / 2;
     const midY = (a.y + b.y) / 2;
 
-    this.userZoom = pinch.zoom * (pinch.dist / dist);
-    this.targetRadius = this.fitDist * this.userZoom;
+    this.setUserZoom(pinch.zoom * (pinch.dist / dist));
 
     this.theta = pinch.theta - (midX - pinch.midX) * this.sens;
 
@@ -1567,14 +1642,15 @@ export class CubeEngine {
     };
   }
 
-  public loadSaveState(state: { history: any[]; phase: "playing" | "won" }) {
-    if (!state || !state.history) return;
+  public loadSaveState(state: unknown) {
+    if (!isValidSavedGame(state)) return;
 
-    for (const move of state.history) {
+    const history = state.history.map((move) => ({ ...move }));
+    for (const move of history) {
       applyQuarters(this.pieces, move.axis, move.layer, move.quarters);
     }
 
-    this.history = state.history;
+    this.history = history;
     this.phase = state.phase;
 
     this.syncAll();

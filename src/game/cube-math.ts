@@ -17,6 +17,46 @@ export type Move = {
   dir: Dir;
 };
 
+export type MoveHistoryEntry = {
+  axis: Axis;
+  layer: Layer;
+  quarters: number;
+};
+
+export type SavedGameState = {
+  history: MoveHistoryEntry[];
+  phase: "playing" | "won";
+};
+
+export function isValidMoveHistory(value: unknown): value is MoveHistoryEntry[] {
+  if (!Array.isArray(value)) return false;
+
+  return value.every((entry) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return false;
+
+    const move = entry as Record<string, unknown>;
+    return (
+      (move.axis === 0 || move.axis === 1 || move.axis === 2) &&
+      (move.layer === -1 || move.layer === 0 || move.layer === 1) &&
+      Number.isInteger(move.quarters) &&
+      (move.quarters === -2 ||
+        move.quarters === -1 ||
+        move.quarters === 1 ||
+        move.quarters === 2)
+    );
+  });
+}
+
+export function isValidSavedGame(value: unknown): value is SavedGameState {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+
+  const state = value as Record<string, unknown>;
+  return (
+    (state.phase === "playing" || state.phase === "won") &&
+    isValidMoveHistory(state.history)
+  );
+}
+
 const FACE_COLOR_IDS: FaceColor[] = ["R", "O", "W", "Y", "G", "B"];
 
 /**
