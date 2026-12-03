@@ -33,20 +33,21 @@ function Scene(props: Props) {
       },
     });
     engineRef.current = engine;
+    const initialSettings = propsRef.current.settings;
     engine.initSettings({
-      cameraSensitivity: props.settings.cameraSensitivity,
-      moveSensitivity: props.settings.moveSensitivity,
-      sfxEnabled: props.settings.sfxEnabled,
-      reducedMotion: props.settings.reducedMotion,
-      hapticsEnabled: props.settings.hapticsEnabled,
-      theme: props.settings.theme,
-      customColors: props.settings.customColors,
+      cameraSensitivity: initialSettings.cameraSensitivity,
+      moveSensitivity: initialSettings.moveSensitivity,
+      sfxEnabled: initialSettings.sfxEnabled,
+      reducedMotion: initialSettings.reducedMotion,
+      hapticsEnabled: initialSettings.hapticsEnabled,
+      theme: initialSettings.theme,
+      customColors: initialSettings.customColors,
     });
     engine.onStateChange = () => propsRef.current.onSaveState(engine.getSaveState());
     engine.onCaseStateChange = (state) => propsRef.current.onCaseStateChange(state);
     engine.onCaseVisibilityChange = (removed) => propsRef.current.onCaseVisibilityChange(removed);
-    engine.setCaseState(props.settings.savedBox);
-    if (props.settings.savedGame) engine.loadSaveState(props.settings.savedGame);
+    engine.setCaseState(initialSettings.savedBox);
+    if (initialSettings.savedGame) engine.loadSaveState(initialSettings.savedGame);
 
     propsRef.current.onApi({
       start: () => engine.start(),
