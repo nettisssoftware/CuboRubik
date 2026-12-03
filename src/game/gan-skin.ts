@@ -4,7 +4,6 @@ import {
   ExtrudeGeometry,
   Quaternion,
   Shape,
-  ShapeGeometry,
   Vector3,
 } from "three";
 import type { Axis, Vec3 } from "./cube-math";
@@ -20,11 +19,6 @@ export type GanGeos = {
 
 const SIZE = 0.94; // Silueta compartida por el cuerpo y el sticker
 const DEPTH = 0.65; // Profundidad del cuerpo negro
-const STICKER_DEPTH = 0.05;
-const BEVEL_THICKNESS = 0.015;
-const BEVEL_SIZE = 0.012;
-const BEVEL_SEGMENTS = 2;
-const BODY_CLEARANCE = 0.005; // Holgura técnica entre el cuerpo y la cara posterior del sticker
 const R = 0.25; // Radio de las esquinas redondeadas
 const SAG = 0.15; // Profundidad del "mordisco" cóncavo de las aristas
 const CORNER_RADIUS = 0.04; // Radio uniforme de las esquinas
@@ -68,17 +62,6 @@ function arc(loop: Pt[], cx: number, cy: number, r: number, a0: number, a1: numb
     const a = a0 + ((a1 - a0) * i) / steps;
     push(loop, cx + Math.cos(a) * r, cy + Math.sin(a) * r);
   }
-}
-
-// Cuadrado perfecto
-function square(a: number): Pt[] {
-  const half = a / 2;
-  return [
-    [-half, -half],
-    [half, -half],
-    [half, half],
-    [-half, half],
-  ];
 }
 
 // Cuadrado con 4 esquinas redondeadas (para los centros)
@@ -256,10 +239,6 @@ function extrudeSticker(loop: Pt[]): ExtrudeGeometry {
   // Su cara frontal queda en Z=0, al ras.
   geo.translate(0, 0, -0.03);
   return geo;
-}
-
-function shapeGeo(loop: Pt[]): ShapeGeometry {
-  return new ShapeGeometry(shapeFrom(loop));
 }
 
 // --- ORIENTACIÓN ---
