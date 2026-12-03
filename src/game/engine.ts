@@ -16,14 +16,11 @@ import {
   Scene,
   Vector2,
   Vector3,
-  Texture,
-  CanvasTexture,
   type Intersection,
 } from "three";
 import {
   applyQuarters,
   createSolved,
-  faceColor,
   hasDistinctFaceColors,
   isSolved,
   makeScramble,
@@ -37,9 +34,6 @@ import {
   type MoveHistoryEntry,
   type Vec3,
 } from "./cube-math";
-import { createGanGeometries, ganRoll } from "./gan-skin";
-import { createNucleoCore } from "./nucleo-cube";
-import { FACE_HEX } from "./palette";
 
 export type Phase = "ready" | "scrambling" | "playing" | "won";
 
@@ -79,6 +73,7 @@ type Anim = {
 };
 
 const SPACING = 1.03;
+const CUBIE_SIZE = 0.94;
 const AXIS_VEC = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
 
 const TURN_MS = 0.16;
@@ -212,15 +207,9 @@ export class CubeEngine {
 
   phase: Phase = "ready";
 
-  private currentTheme: string = "classic";
-  private currentCustomColors: Record<string, string> | null = null;
-
   private queue: Move[] = [];
   private anim: Anim | null = null;
 
-  // Textura del logo y recurso de imagen asíncrono.
-  private readonly logoTexture: Texture;
-  private logoImage: HTMLImageElement | null = null;
   private disposed = false;
 
   private history: MoveHistoryEntry[] = [];
@@ -290,55 +279,6 @@ export class CubeEngine {
     this.systemReducedMotion =
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     this.reduced = this.systemReducedMotion;
-
-    // 1. CREACIÓN DEL CANVAS Y TEXTURA BLANCA BASE
-    const canvas = document.createElement("canvas");
-    canvas.width = 512;
-    canvas.height = 512;
-    const ctx = canvas.getContext("2d")!;
-
-    // Fondo blanco inmediato para que la pieza nunca sea invisible
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, 512, 512);
-
-    this.logoTexture = new CanvasTexture(canvas);
-
-    // Normalizar las coordenadas UV de la pieza central.
-    // La geometría tiene un tamaño de 0.94 × 0.94.
-    this.logoTexture.repeat.set(1 / 0.94, 1 / 0.94);
-    this.logoTexture.offset.set(0.5, 0.5);
-
-    this.logoTexture.needsUpdate = true;
-
-    // 2. CARGA ASÍNCRONA DEL LOGO
-    const img = new Image();
-    this.logoImage = img;
-
-    img.onload = () => {
-      this.logoImage = null;
-      img.onload = null;
-      img.onerror = null;
-      if (this.disposed) return;
-
-      // El logo ocupará el 90 % de la superficie.
-      const logoSize = 512 * 0.9;
-      const offset = (512 - logoSize) / 2;
-
-      // Dibujar el PNG centrado, conservando su transparencia.
-      ctx.drawImage(img, offset, offset, logoSize, logoSize);
-
-      // Actualizar la textura después de cargar la imagen.
-      this.logoTexture.needsUpdate = true;
-    };
-
-    img.onerror = () => {
-      this.logoImage = null;
-      img.onload = null;
-      img.onerror = null;
-      if (!this.disposed) console.error("No se pudo cargar /zun-logo.png");
-    };
-
-    img.src = "/zun-logo.png";
 
     this.pieces = this.buildPieces();
     this.buildLights(opts.scene);
@@ -592,12 +532,6 @@ export class CubeEngine {
     if (this.disposed) return;
     this.disposed = true;
 
-    if (this.logoImage) {
-      this.logoImage.onload = null;
-      this.logoImage.onerror = null;
-      this.logoImage = null;
-    }
-    this.logoTexture.dispose();
     this.sfx.dispose();
 
     if (this.cubeTapTimer !== null) {
@@ -1294,12 +1228,7 @@ export class CubeEngine {
       quatFromOri(piece.ori, piece.mesh.quaternion, this.tmpA, this.tmpB, this.tmpC);
     }
 
-    // Aplicar el tema guardado en memoria
-    if (this.currentCustomColors) {
-      this.applyCustomColors(this.currentCustomColors);
-    } else {
-      this.applyTheme(this.currentTheme as any);
-    }
+
   }
 
   private pick(clientX: number, clientY: number): { piece: Piece; point: Vector3 } | null {
@@ -1331,116 +1260,35 @@ export class CubeEngine {
   }
 
   private buildPieces(): Piece[] {
-    const gan = createGanGeometries();
-    this.geos.push(...gan.all);
-
-    const nucleo = createNucleoCore();
-    this.geos.push(...nucleo.geometries);
-    this.mats.push(...nucleo.materials);
-    this.cubeRoot.add(nucleo.group);
+    // Una única geometría cúbica compartida por las 27 posiciones.
+    // Las 26 piezas exteriores siguen siendo las únicas piezas lógicas móviles.
+    const cubieGeometry = new BoxGeometry(CUBIE_SIZE, CUBIE_SIZE, CUBIE_SIZE);
+    this.geos.push(cubieGeometry);
 
     const plastic = new MeshPhysicalMaterial({
       color: "#f4f4d0",
-      thickness: 0.5,
-      roughness: 0.15,
-      metalness: 0.0,
-      ior: 1.5,
-      transparent: true,
-      opacity: 1.0,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.05,
-      envMapIntensity: 1.2,
-      side: 2,
+      roughness: 0.2,
+      metalness: 0,
+      clearcoat: 0.8,
+      clearcoatRoughness: 0.12,
     });
     this.mats.push(plastic);
 
-    const stickerMats = new Map<string, MeshPhysicalMaterial>();
-    for (const [id, hex] of Object.entries(FACE_HEX)) {
-      const mat = new MeshPhysicalMaterial({
-        color: hex,
-        roughness: 0.24,
-        metalness: 0.12,
-        clearcoat: 0.9,
-        clearcoatRoughness: 0.14,
-      });
-      stickerMats.set(id, mat);
-      this.mats.push(mat);
-    }
+    // El cubito central completa el volumen durante los giros de capa media.
+    // Permanece fijo en el origen y no participa en la lógica de movimientos.
+    const centerCubie = new Mesh(cubieGeometry, plastic);
+    centerCubie.name = "cubito-central-fijo";
+    centerCubie.userData.isCoreCubie = true;
+    this.cubeRoot.add(centerCubie);
 
     return createSolved().map((data, id) => {
       const mesh = new Group();
       mesh.userData.isCubie = true;
       mesh.userData.cubieId = id;
 
-      const activeFaces = data.home.filter((v) => v !== 0).length;
-      let kind: "center" | "edge" | "corner" = "center";
-      if (activeFaces === 2) kind = "edge";
-      if (activeFaces === 3) kind = "corner";
-
-      for (const axis of [0, 1, 2] as const) {
-        const sign = data.home[axis];
-        if (sign === 0) continue;
-
-        const color = faceColor(axis, sign);
-        let mat = stickerMats.get(color)!;
-
-        if (color === "W" && kind === "center") {
-          mat = new MeshPhysicalMaterial({
-            color: "#ffffff",
-            map: this.logoTexture,
-            roughness: 0.24,
-            metalness: 0.12,
-            clearcoat: 0.9,
-            clearcoatRoughness: 0.14,
-          });
-
-          // Registrar el material para su gestión.
-          this.mats.push(mat);
-        }
-
-        const face = new Group();
-
-        // NUEVO: Añadir el cuerpo negro idéntico al sticker
-        const body = new Mesh(gan.body[kind], plastic);
-        body.position.z = 0;
-        face.add(body);
-
-        const sticker = new Mesh(gan.sticker[kind], mat);
-        sticker.userData.stickerColor = color;
-        sticker.position.z = 0;
-
-        const offset = 0.94 / 2;
-        if (axis === 0) {
-          face.position.x = sign * offset;
-          face.rotation.y = sign > 0 ? Math.PI / 2 : -Math.PI / 2;
-        } else if (axis === 1) {
-          face.position.y = sign * offset;
-          face.rotation.x = sign > 0 ? -Math.PI / 2 : Math.PI / 2;
-        } else {
-          face.position.z = sign * offset;
-          if (sign < 0) face.rotation.y = Math.PI;
-        }
-
-        const roll = ganRoll(data.home, axis, kind);
-        if (roll) face.rotateZ(roll);
-
-        face.add(sticker);
-        mesh.add(face);
-      }
-
-      if (activeFaces === 1) {
-        const centerAxis = data.home.findIndex((value) => value !== 0);
-        const centerSign = data.home[centerAxis]!;
-        const arm = nucleo.arms[`${centerAxis}:${centerSign}`];
-        if (arm) {
-          arm.position.set(
-            -data.home[0] * SPACING,
-            -data.home[1] * SPACING,
-            -data.home[2] * SPACING,
-          );
-          mesh.add(arm);
-        }
-      }
+      const cubieMesh = new Mesh(cubieGeometry, plastic);
+      cubieMesh.name = "cubito-solido";
+      mesh.add(cubieMesh);
 
       this.cubeRoot.add(mesh);
       return { ...data, mesh };
@@ -1529,110 +1377,11 @@ export class CubeEngine {
   }
 
   // Función interna para pintar los colores personalizados
-  private applyCustomColors(colors: Record<string, string>) {
-    for (const piece of this.pieces) {
-      piece.mesh.children.forEach((child) => {
-        if (child instanceof Group) {
-          child.children.forEach((meshPart) => {
-            if (meshPart instanceof Mesh && meshPart.userData.stickerColor) {
-              const colorId = meshPart.userData.stickerColor;
-              const newHex = colors[colorId];
-              if (newHex && meshPart.material instanceof MeshPhysicalMaterial) {
-                if (meshPart.material.map) return; // Proteger logo
-                meshPart.material.color.set(newHex);
-                meshPart.material.emissive.set(newHex);
-                meshPart.material.emissiveIntensity = 0.05;
-              }
-            }
-          });
-        }
-      });
-    }
-  }
+  // Se conserva la API de temas para no alterar la interfaz del motor.
+  // En este experimento las 27 geometrías usan un único material sin stickers.
+  public setCustomColors(_colors: Record<string, string>) {}
 
-  // Función interna para pintar los temas predefinidos
-  private applyTheme(theme: "classic" | "neon" | "halloween" | "pastel") {
-    const palettes = {
-      classic: {
-        R: "#cd0009",
-        O: "#bc4e00",
-        W: "#ffffff",
-        Y: "#e2b800",
-        G: "#009b48",
-        B: "#0057d9",
-      },
-      neon: {
-        R: "#ff003c",
-        O: "#ff7b00",
-        W: "#ffffff",
-        Y: "#ffee00",
-        G: "#00ff41",
-        B: "#00b3ff",
-      },
-      pastel: {
-        R: "#ff5353",
-        O: "#ffa502",
-        W: "#ffffff",
-        Y: "#ffe05e",
-        G: "#33ff87",
-        B: "#74d1ff",
-      },
-      halloween: {
-        R: "#ff3300",
-        O: "#ff8c00",
-        W: "#ffffff",
-        Y: "#ffcc00",
-        G: "#00cc44",
-        B: "#0053cc",
-      },
-    };
-    const colors = palettes[theme];
-
-    for (const piece of this.pieces) {
-      piece.mesh.children.forEach((child) => {
-        if (child instanceof Group) {
-          child.children.forEach((meshPart) => {
-            if (meshPart instanceof Mesh && meshPart.userData.stickerColor) {
-              const colorId = meshPart.userData.stickerColor;
-              if (colorId && colors[colorId as keyof typeof colors]) {
-                const newHex = colors[colorId as keyof typeof colors];
-                if (meshPart.material.map) return; // Proteger logo
-
-                if (meshPart.material instanceof MeshPhysicalMaterial) {
-                  meshPart.material.color.set(newHex);
-                  if (theme !== "classic") {
-                    meshPart.material.emissive.set(newHex);
-                    meshPart.material.emissiveIntensity = 0.15;
-                  } else {
-                    meshPart.material.emissive.set(0x000000);
-                  }
-                }
-              }
-            }
-          });
-        }
-      });
-    }
-  }
-
-  public setCustomColors(colors: Record<string, string>) {
-    if (!hasDistinctFaceColors(colors)) {
-      console.warn(
-        "Paleta personalizada rechazada: cada cara necesita un ID y un HEX válido y visualmente distinto.",
-      );
-      return;
-    }
-
-    this.currentTheme = "custom";
-    this.currentCustomColors = colors;
-    this.applyCustomColors(colors);
-  }
-
-  public setTheme(theme: "classic" | "neon" | "halloween" | "pastel") {
-    this.currentTheme = theme;
-    this.currentCustomColors = null;
-    this.applyTheme(theme);
-  }
+  public setTheme(_theme: "classic" | "neon" | "halloween" | "pastel") {}
 
   public getSaveState() {
     if (this.phase !== "playing" && this.phase !== "won") return null;
