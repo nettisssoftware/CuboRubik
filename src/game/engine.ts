@@ -21,7 +21,6 @@ import {
 import {
   applyQuarters,
   createSolved,
-  hasDistinctFaceColors,
   isSolved,
   makeScramble,
   rotateAround,
