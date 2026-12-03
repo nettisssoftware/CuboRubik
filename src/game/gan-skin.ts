@@ -7,7 +7,13 @@ import {
   Vector3,
 } from "three";
 import type { Axis, Vec3 } from "./cube-math";
-import { CUBE_SPACING, EXTERIOR_Z, FACE_OFFSET, MIN_INNER_Z, SHELL_RADIUS } from "./nucleo-cube";
+// Constantes locales conservadas para que este módulo experimental siga compilando
+// aunque el núcleo se haya retirado del ensamblaje activo.
+const CUBE_SPACING = 1.03;
+const FACE_OFFSET = 0.47;
+const SHELL_RADIUS = 1.26;
+const EXTERIOR_Z = -0.05;
+const MIN_INNER_Z = Number.POSITIVE_INFINITY;
 
 export type TileKind = "center" | "edge" | "corner";
 
