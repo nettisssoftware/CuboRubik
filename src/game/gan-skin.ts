@@ -81,28 +81,6 @@ function roundRect(a: number, rTL: number, rTR: number, rBR: number, rBL: number
   return loop;
 }
 
-// Cuadrado con un mordisco cóncavo en el lado que mira hacia el centro (-Y local)
-/*function edgeBulge(a: number, sag: number): Pt[] {
-  const half = a / 2;
-  const loop: Pt[] = [];
-  const Rarc = (half * half + sag * sag) / (2 * sag);
-  const cy = -half + Rarc; // Centro del arco cóncavo
-  
-  // Arco cóncavo (desde la izquierda hasta la derecha)
-  const left = Math.atan2(sag - Rarc, -half);
-  const right = Math.atan2(sag - Rarc, half);
-  const steps = 36;
-  for (let i = 0; i <= steps; i++) {
-    const ang = left + ((right - left) * i) / steps;
-    push(loop, Math.cos(ang) * Rarc, cy + Math.sin(ang) * Rarc);
-  }
-  
-  // Bordes rectos exteriores (Esquinas perfectas de 90 grados)
-  push(loop, half, half);
-  push(loop, -half, half);
-  
-  return loop;
-} */
 
 // Cuadrado con un mordisco cóncavo en el lado que mira hacia el centro (-Y local)
 function edgeBulge(a: number, sag: number): Pt[] {
