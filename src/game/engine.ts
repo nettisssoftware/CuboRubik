@@ -1405,6 +1405,14 @@ export class CubeEngine {
         body.position.z = 0;
         face.add(body);
 
+        // La cáscara interior coincide con la esfera maestra. Se dibuja después
+        // del núcleo para resolver la superficie de contacto sin desplazarlo.
+        const innerShell = new Mesh(gan.shell[kind], plastic);
+        innerShell.position.z = 0;
+        innerShell.renderOrder = 3;
+        innerShell.userData.isInnerShell = true;
+        face.add(innerShell);
+
         const sticker = new Mesh(gan.sticker[kind], mat);
         sticker.userData.stickerColor = color;
         sticker.position.z = 0;
