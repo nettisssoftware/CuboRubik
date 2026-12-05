@@ -1,11 +1,11 @@
 import type { FaceColor } from "./cube-math";
 
-/** Official-style sticker colors. Rendering only — solved state uses face ids. */
+/** Colores profundos y saturados para stickers de acabado brillante. */
 export const FACE_HEX: Record<FaceColor, string> = {
-  R: "#cd0009",
-  O: "#bc4e00",
-  W: "#ffffff",
-  Y: "#e2b800",
-  G: "#009b48",
-  B: "#0057d9",
+  R: "#d20b1b",
+  O: "#f06a08",
+  W: "#f7f8fa",
+  Y: "#f2c51a",
+  G: "#008f55",
+  B: "#0759d6",
 };
