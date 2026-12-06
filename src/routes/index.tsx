@@ -88,7 +88,7 @@ function Home() {
         <div className="brand"><p className="wordmark">ZUN CUBE</p><p className="kicker">SIMULATOR 3×3</p></div>
         <div className="hud-copy">
           {phase === "ready" && caseRemoved ? <button className="mix-button" type="button" onClick={handleMix}>Mezclar</button> : null}
-          {phase === "scrambling" ? <p className="status">Mezclando el cubo</p> : null}
+          {phase === "scrambling" ? <p className="status">Mezclando el cubo...</p> : null}
           {phase === "playing" ? <p className="status">{hint
             ? "Desliza una pieza para girarla. Arrastra el vacío para mover la cámara. Pellizca para acercar."
             : "Arma las seis caras"}</p> : null}
