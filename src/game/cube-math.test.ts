@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   applyMove,
   applyQuarters,
+  applyWholeRotation,
   createSolved,
   isSolved,
   isValidMoveHistory,
@@ -109,6 +110,23 @@ test("scramble then exact inverse is solved and orientations stay proper", () =>
   }
   assert.equal(isSolved(cube), true);
   for (const c of cube) assert.deepEqual(c.pos, c.home);
+});
+
+test("whole-cube rotations move all cubies together and invert exactly", () => {
+  for (const axis of [0, 1, 2] as const) {
+    const cube = createSolved();
+    applyWholeRotation(cube, axis, 1);
+    assert.equal(isSolved(cube), true);
+    assert.ok(cube.some((piece) => piece.pos.some((value, index) => value !== piece.home[index])));
+    for (const piece of cube) assert.equal(orientationDet(piece.ori), 1);
+
+    applyWholeRotation(cube, axis, -1);
+    assert.equal(isSolved(cube), true);
+    for (const piece of cube) {
+      assert.deepEqual(piece.pos, piece.home);
+      assert.equal(orientationDet(piece.ori), 1);
+    }
+  }
 });
 
 test("middle-slice turns still have a solvable color check", () => {

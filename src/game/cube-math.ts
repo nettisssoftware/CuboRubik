@@ -164,6 +164,13 @@ export function applyQuarters(cubies: Cubie[], axis: Axis, layer: Layer, quarter
   for (let i = 0; i < q; i++) applyMove(cubies, { axis, layer, dir: 1 });
 }
 
+/** Rotate the complete cube as three simultaneous, parallel layer turns. */
+export function applyWholeRotation(cubies: Cubie[], axis: Axis, quarters: number): void {
+  for (const layer of [-1, 0, 1] as const) {
+    applyQuarters(cubies, axis, layer, quarters);
+  }
+}
+
 export function faceColor(axis: Axis, sign: number): FaceColor {
   if (axis === 0) return sign > 0 ? "R" : "O";
   if (axis === 1) return sign > 0 ? "W" : "Y";

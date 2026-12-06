@@ -60,6 +60,7 @@ function Scene(props: Props) {
     });
 
     const element = gl.domElement;
+    const keydown = (event: KeyboardEvent) => engine.onKeyDown(event);
     const down = (event: PointerEvent) => engine.onPointerDown(event);
     const move = (event: PointerEvent) => engine.onPointerMove(event);
     const up = (event: PointerEvent) => engine.onPointerUp(event);
@@ -70,6 +71,7 @@ function Scene(props: Props) {
     };
     const preventMenu = (event: Event) => event.preventDefault();
     const preventTouchScroll = (event: TouchEvent) => event.preventDefault();
+    window.addEventListener("keydown", keydown);
     element.addEventListener("pointerdown", down);
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
@@ -79,6 +81,7 @@ function Scene(props: Props) {
     element.addEventListener("touchmove", preventTouchScroll, { passive: false });
 
     return () => {
+      window.removeEventListener("keydown", keydown);
       element.removeEventListener("pointerdown", down);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);

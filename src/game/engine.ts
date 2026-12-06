@@ -22,6 +22,7 @@ import {
 } from "three";
 import {
   applyQuarters,
+  applyWholeRotation,
   createSolved,
   faceColor,
   hasDistinctFaceColors,
@@ -66,7 +67,7 @@ type Basis = { piece: Piece; pos: Vec3; quat: Quaternion };
 
 type Anim = {
   axis: Axis;
-  layer: Layer;
+  layer: Layer | null;
   from: number;
   to: number;
   elapsed: number;
@@ -392,6 +393,87 @@ export class CubeEngine {
     if (this.phase !== "won" || this.boxRoot.visible) return;
     this.sfx.unlock();
     this.beginScramble();
+  }
+
+  onKeyDown(e: KeyboardEvent): boolean {
+    if (
+      e.repeat ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey ||
+      this.phase === "scrambling" ||
+      this.anim !== null ||
+      this.queue.length > 0 ||
+      this.slice !== null ||
+      this.boxMotion !== "idle"
+    ) return false;
+
+    const target = e.target;
+    if (
+      target instanceof HTMLElement &&
+      (target.isContentEditable || target.closest("input, textarea, select, button, [role='menu'], [role='dialog']"))
+    ) return false;
+
+    let axis: Axis | null = null;
+    let layer: Layer | null = null;
+    let dir: Dir = 1;
+    let wholeCube = false;
+
+    if (e.key.startsWith("Arrow")) {
+      wholeCube = true;
+      if (e.shiftKey) {
+        if (e.key === "ArrowRight") { axis = 2; dir = 1; }
+        else if (e.key === "ArrowLeft") { axis = 2; dir = -1; }
+      } else if (e.key === "ArrowUp") { axis = 0; dir = 1; }
+      else if (e.key === "ArrowDown") { axis = 0; dir = -1; }
+      else if (e.key === "ArrowRight") { axis = 1; dir = 1; }
+      else if (e.key === "ArrowLeft") { axis = 1; dir = -1; }
+    } else {
+      const key = e.key.toUpperCase();
+      const moves: Record<string, { axis: Axis; layer: Layer; dir: Dir }> = {
+        R: { axis: 0, layer: 1, dir: 1 },
+        L: { axis: 0, layer: -1, dir: -1 },
+        U: { axis: 1, layer: 1, dir: -1 },
+        D: { axis: 1, layer: -1, dir: 1 },
+        F: { axis: 2, layer: 1, dir: -1 },
+        B: { axis: 2, layer: -1, dir: 1 },
+        M: { axis: 0, layer: 0, dir: -1 },
+        E: { axis: 1, layer: 0, dir: 1 },
+        S: { axis: 2, layer: 0, dir: -1 },
+      };
+      const move = moves[key];
+      if (!move || this.phase !== "playing") return false;
+      axis = move.axis;
+      layer = move.layer;
+      dir = move.dir;
+      if (e.shiftKey) dir = (dir * -1) as Dir;
+    }
+
+    if (axis === null) return false;
+    e.preventDefault();
+
+    if (wholeCube) {
+      this.animateWholeRotation(axis, dir);
+    } else if (layer !== null) {
+      this.enqueueQuarters(axis, layer, dir, true, true);
+    }
+    return true;
+  }
+
+  private animateWholeRotation(axis: Axis, dir: Dir) {
+    if (this.anim || this.queue.length > 0 || this.slice) return;
+    this.anim = {
+      axis,
+      layer: null,
+      from: 0,
+      to: (dir * Math.PI) / 2,
+      elapsed: 0,
+      dur: this.reduced ? 0.04 : TURN_MS,
+      quarters: dir,
+      bases: this.capture(axis, null),
+      user: this.phase === "playing",
+      sound: true,
+    };
   }
 
   onPointerDown(e: PointerEvent) {
@@ -924,13 +1006,19 @@ export class CubeEngine {
 
   private commitAnim(anim: Anim) {
     if (anim.quarters !== 0) {
-      applyQuarters(this.pieces, anim.axis, anim.layer, anim.quarters);
-
-      this.history.push({
-        axis: anim.axis,
-        layer: anim.layer,
-        quarters: anim.quarters,
-      });
+      if (anim.layer === null) {
+        applyWholeRotation(this.pieces, anim.axis, anim.quarters);
+        for (const layer of [-1, 0, 1] as const) {
+          this.history.push({ axis: anim.axis, layer, quarters: anim.quarters });
+        }
+      } else {
+        applyQuarters(this.pieces, anim.axis, anim.layer, anim.quarters);
+        this.history.push({
+          axis: anim.axis,
+          layer: anim.layer,
+          quarters: anim.quarters,
+        });
+      }
 
       if (anim.sound) this.sfx.turn(this.phase === "scrambling");
       if (anim.user) this.triggerHaptic(12);
@@ -1298,11 +1386,11 @@ export class CubeEngine {
     this.camera.lookAt(0, this.lookY, 0);
   }
 
-  private capture(axis: Axis, layer: Layer): Basis[] {
+  private capture(axis: Axis, layer: Layer | null): Basis[] {
     const list: Basis[] = [];
 
     for (const piece of this.pieces) {
-      if (piece.pos[axis] !== layer) continue;
+      if (layer !== null && piece.pos[axis] !== layer) continue;
 
       list.push({
         piece,
