@@ -57,7 +57,6 @@ export type CubeApi = {
 
 type Hooks = {
   onPhase: (phase: Phase) => void;
-  onTap: () => void;
   onFirstMove: () => void;
 };
 
@@ -85,7 +84,7 @@ const TURN_MS = 0.16;
 const SCRAMBLE_MS = 0.092;
 const CASE_HIDDEN_Y = -6.2;
 const MIN_USER_ZOOM = 0.65;
-const MAX_USER_ZOOM = 1.8;
+const MAX_USER_ZOOM = 1.95;
 
 class Sfx {
   private ctx: AudioContext | null = null;
@@ -246,13 +245,14 @@ export class CubeEngine {
 
   private pointers = new Map<number, { x: number; y: number; travel: number }>();
 
-  private mode: "none" | "pending" | "slice" | "orbit" | "pinch" = "none";
+  private mode: "none" | "pending" | "slice" | "orbit" | "pinch" | "protected" = "none";
 
   private downX = 0;
   private downY = 0;
   private downAt = 0;
   private downButton = 0;
   private downOnCube = false;
+  private downInsideSafeZone = false;
 
   private orbiting = false;
   private autoResumeAt = 0;
@@ -421,28 +421,34 @@ export class CubeEngine {
     this.downAt = performance.now();
     this.downButton = e.button;
 
-    // El raycast solo consulta las piezas del cubo, nunca la caja.
-    // La caja no puede interceptar los toques dirigidos al cubo.
+    // Calcular la zona circular en pantalla y fijar su clasificación para este gesto.
+    this.downInsideSafeZone = this.isInsideCubeSafeZone(e.clientX, e.clientY);
     const hit = e.button === 0 ? this.pick(e.clientX, e.clientY) : null;
     this.downOnCube = hit !== null;
 
-    const orbitOnly =
-      e.button === 2 ||
-      e.button === 1 ||
-      this.phase !== "playing" ||
-      this.boxRoot.visible ||
-      this.anim !== null ||
-      this.queue.length > 0;
-
-    if (orbitOnly) {
+    if (e.button === 2 || e.button === 1) {
       this.mode = "orbit";
       this.orbiting = true;
       return;
     }
 
-    if (!hit) {
+    if (this.phase !== "playing" || this.boxRoot.visible) {
       this.mode = "orbit";
       this.orbiting = true;
+      return;
+    }
+
+    // No iniciar otra capa durante una animación. Dentro del área protegida
+    // el gesto queda bloqueado; fuera se conserva la órbita de cámara.
+    if (this.anim !== null || this.queue.length > 0 || this.slice !== null) {
+      this.mode = this.downInsideSafeZone ? "protected" : "orbit";
+      this.orbiting = this.mode === "orbit";
+      return;
+    }
+
+    if (!hit) {
+      this.mode = this.downInsideSafeZone ? "protected" : "orbit";
+      this.orbiting = this.mode === "orbit";
       return;
     }
 
@@ -484,9 +490,10 @@ export class CubeEngine {
       if (choice === "wait") return;
 
       if (choice === null || !this.pendingPiece) {
-        this.mode = "orbit";
-        this.orbiting = true;
-        this.orbitBy(dx, dy);
+        // Un gesto ambiguo iniciado sobre el cubo no se convierte en órbita.
+        this.mode = "protected";
+        this.orbiting = false;
+        this.pendingPiece = null;
         return;
       }
 
@@ -507,9 +514,8 @@ export class CubeEngine {
     if (this.pointers.size === 0) {
       const tap = this.downButton === 0 && p.travel < 10 && performance.now() - this.downAt < 450;
 
-      if (tap && this.mode !== "slice" && this.mode !== "pinch") {
-        if (this.downOnCube) this.handleCubeTap();
-        else if (!this.boxRoot.visible) this.hooks.onTap();
+      if (tap && this.mode !== "slice" && this.mode !== "pinch" && this.downOnCube) {
+        this.handleCubeTap();
       }
 
       if (this.mode === "slice") this.releaseSlice();
@@ -519,6 +525,7 @@ export class CubeEngine {
       this.pinch = null;
       this.pendingPiece = null;
       this.downOnCube = false;
+      this.downInsideSafeZone = false;
       this.autoResumeAt = performance.now() + 1400;
 
       return;
@@ -545,6 +552,7 @@ export class CubeEngine {
     this.cancelSlice(false);
     this.pendingPiece = null;
     this.downOnCube = false;
+    this.downInsideSafeZone = false;
     this.downButton = -1;
     this.downAt = 0;
     this.pinch = null;
@@ -1155,6 +1163,40 @@ export class CubeEngine {
     const h = this.dom.clientHeight || 1;
 
     this.screen.set((this.tmpN.x - this.tmpA.x) * 0.5 * w, -(this.tmpN.y - this.tmpA.y) * 0.5 * h);
+  }
+
+  /**
+   * Círculo invisible en coordenadas CSS-pixel. Su radio se deriva de la
+   * proyección de las ocho esquinas del volumen del cubo: responde a zoom,
+   * perspectiva, orientación y tamaño del viewport sin usar medidas fijas.
+   */
+  private isInsideCubeSafeZone(clientX: number, clientY: number): boolean {
+    const rect = this.dom.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return false;
+
+    this.camera.updateMatrixWorld(true);
+    this.cubeRoot.updateMatrixWorld(true);
+
+    const center = new Vector3(0, this.cubeRoot.position.y, 0).project(this.camera);
+    const centerX = rect.left + (center.x * 0.5 + 0.5) * rect.width;
+    const centerY = rect.top + (-center.y * 0.5 + 0.5) * rect.height;
+
+    const extent = 1.9;
+    let projectedRadius = 0;
+    for (const x of [-extent, extent]) {
+      for (const y of [-extent, extent]) {
+        for (const z of [-extent, extent]) {
+          const corner = new Vector3(x, y + this.cubeRoot.position.y, z).project(this.camera);
+          const px = rect.left + (corner.x * 0.5 + 0.5) * rect.width;
+          const py = rect.top + (-corner.y * 0.5 + 0.5) * rect.height;
+          projectedRadius = Math.max(projectedRadius, Math.hypot(px - centerX, py - centerY));
+        }
+      }
+    }
+
+    // 14 % de holgura más 10 px para cubrir el contorno y tolerancias táctiles.
+    const safeRadius = projectedRadius * 1.14 + 10;
+    return Math.hypot(clientX - centerX, clientY - centerY) <= safeRadius;
   }
 
   private orbitBy(dx: number, dy: number) {

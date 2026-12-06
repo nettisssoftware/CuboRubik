@@ -6,7 +6,6 @@ import type { GameSettings } from "@/components/ui/useSettings";
 
 type Props = {
   onPhase: (phase: Phase) => void;
-  onTap: () => void;
   onFirstMove: () => void;
   onApi: (api: CubeApi) => void;
   settings: GameSettings;
@@ -28,7 +27,6 @@ function Scene(props: Props) {
       dom: gl.domElement,
       hooks: {
         onPhase: (phase) => propsRef.current.onPhase(phase),
-        onTap: () => propsRef.current.onTap(),
         onFirstMove: () => propsRef.current.onFirstMove(),
       },
     });

@@ -9,13 +9,12 @@ type StageComponent = typeof import("@/game/CubeStage").CubeStage;
 
 function Home() {
   const [phase, setPhase] = useState<Phase>("ready");
-  const [armed, setArmed] = useState(false);
   const [hint, setHint] = useState(true);
   const [caseRemoved, setCaseRemoved] = useState(false);
   const [Stage, setStage] = useState<StageComponent | null>(null);
   const api = useRef<CubeApi | null>(null);
   const pendingStart = useRef(false);
-  const lastTap = useRef(0);
+  const pendingReplay = useRef(false);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
 
@@ -48,32 +47,15 @@ function Home() {
     if (settings.saveProgress) updateSetting("savedGame", state);
   };
 
-  useEffect(() => {
-    if (caseRemoved) return;
-    lastTap.current = 0;
-    setArmed(false);
-  }, [caseRemoved]);
-
-  useEffect(() => {
-    if (!armed) return;
-    const id = window.setTimeout(() => { lastTap.current = 0; setArmed(false); }, 480);
-    return () => window.clearTimeout(id);
-  }, [armed]);
-
-  const onTap = () => {
+  const handleMix = () => {
     if (!caseRemoved || phaseRef.current === "scrambling" || phaseRef.current === "playing") return;
-    const now = performance.now();
-    if (now - lastTap.current < 420) {
-      lastTap.current = 0;
-      setArmed(false);
-      if (phaseRef.current === "ready") {
-        if (api.current) api.current.start();
-        else pendingStart.current = true;
-      } else if (phaseRef.current === "won" && api.current) api.current.replay();
-      return;
+    if (phaseRef.current === "ready") {
+      if (api.current) api.current.start();
+      else pendingStart.current = true;
+    } else if (phaseRef.current === "won") {
+      if (api.current) api.current.replay();
+      else pendingReplay.current = true;
     }
-    lastTap.current = now;
-    setArmed(true);
   };
 
   return (
@@ -85,7 +67,6 @@ function Home() {
           onCaseStateChange={state => updateSetting("savedBox", state)}
           onCaseVisibilityChange={setCaseRemoved}
           onPhase={setPhase}
-          onTap={onTap}
           onFirstMove={() => setHint(false)}
           onApi={next => {
             api.current = next;
@@ -97,6 +78,7 @@ function Home() {
             if (settings.theme === "custom") next.setCustomColors(settings.customColors);
             else next.setTheme(settings.theme);
             if (pendingStart.current) { pendingStart.current = false; next.start(); }
+            else if (pendingReplay.current) { pendingReplay.current = false; next.replay(); }
           }}
         /> : null}
       </div>
@@ -105,13 +87,13 @@ function Home() {
       <header className="hud">
         <div className="brand"><p className="wordmark">ZUN CUBE</p><p className="kicker">SIMULATOR 3×3</p></div>
         <div className="hud-copy">
-          {phase === "ready" && caseRemoved ? <><p className="prompt">Toca dos veces la pantalla para comenzar</p>{armed ? <p className="armed">Una vez más</p> : null}</> : null}
+          {phase === "ready" && caseRemoved ? <button className="mix-button" type="button" onClick={handleMix}>Mezclar</button> : null}
           {phase === "scrambling" ? <p className="status">Mezclando el cubo</p> : null}
           {phase === "playing" ? <p className="status">{hint
             ? "Desliza una pieza para girarla. Arrastra el vacío para mover la cámara. Pellizca para acercar."
             : "Arma las seis caras"}</p> : null}
           {phase === "won" ? <><p className="prompt" style={{ color: "var(--color-primary)", fontWeight: 600 }}>¡Cubo resuelto!</p>
-            {caseRemoved ? <p className="status">{armed ? "Una vez más para mezclar..." : "Toca dos veces para jugar de nuevo"}</p> : null}</> : null}
+            {caseRemoved ? <button className="mix-button" type="button" onClick={handleMix}>Mezclar</button> : null}</> : null}
         </div>
       </header>
     </main>
