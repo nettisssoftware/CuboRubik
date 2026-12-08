@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import type { FaceColor, GameSettings } from "@/components/ui/useSettings";
+import type { LightingSettings } from "@/game/engine";
 import "@/components/ui/SettingsMenu.css";
 
 type Props = {
   settings: GameSettings;
+  lighting: LightingSettings;
   onChange: (patch: Partial<GameSettings>) => void;
+  onLightingChange: (settings: LightingSettings) => void;
   onClear: () => void;
 };
 
@@ -59,12 +62,14 @@ const THEME_PALETTES: Record<"classic" | "neon" | "pastel" | "halloween", FaceCo
   },
 };
 
-export function SettingsMenu({ settings, onChange, onClear }: Props) {
+export function SettingsMenu({ settings, lighting, onChange, onLightingChange, onClear }: Props) {
   const [isOpen, setIsOpen] = useState(false);
   const handleChange = <K extends keyof GameSettings>(key: K, value: GameSettings[K]) =>
     onChange({ [key]: value } as Pick<GameSettings, K>);
   const handleColorChange = (face: keyof FaceColor, color: string) =>
     onChange({ customColors: { ...settings.customColors, [face]: color }, theme: "custom" });
+  const handleLightingChange = (key: keyof LightingSettings, value: number) =>
+    onLightingChange({ ...lighting, [key]: value });
   const handleThemeChange = (theme: keyof typeof THEME_PALETTES) =>
     onChange({ theme, customColors: THEME_PALETTES[theme] });
   const handleClear = () => {
@@ -223,6 +228,38 @@ export function SettingsMenu({ settings, onChange, onClear }: Props) {
                     <span className="slider round"></span>
                   </label>
                 </div>
+              </div>
+
+              <p className="section-title">Ajustes de iluminación</p>
+              <div className="settings-group">
+                {([
+                  ["ambient", "Luz ambiental"],
+                  ["hemisphere", "Luz hemisférica"],
+                  ["camera", "Luz principal (cámara)"],
+                  ["fill", "Luz de relleno azul"],
+                  ["rim", "Luz de contorno naranja"],
+                  ["shadows", "Luz de sombras"],
+                ] as const).map(([key, label]) => (
+                  <div className="setting-row column" key={key}>
+                    <div className="row-header">
+                      <span className="row-label">{label}</span>
+                      <span className="value-badge">{lighting[key].toFixed(2)}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.02"
+                      value={lighting[key]}
+                      aria-label={label}
+                      onChange={(event) => handleLightingChange(key, Number(event.target.value))}
+                      className="slider-range"
+                    />
+                  </div>
+                ))}
+                <p className="helper-text lighting-experiment-note">
+                  Controles experimentales: los cambios se aplican inmediatamente y se restablecen al recargar la página.
+                </p>
               </div>
 
               <p className="section-title">Interacción y control</p>

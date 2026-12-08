@@ -44,6 +44,15 @@ import { FACE_HEX } from "./palette";
 
 export type Phase = "ready" | "scrambling" | "playing" | "won";
 
+export type LightingSettings = {
+  ambient: number;
+  hemisphere: number;
+  camera: number;
+  fill: number;
+  rim: number;
+  shadows: number;
+};
+
 export type CubeApi = {
   start: () => void;
   replay: () => void;
@@ -54,6 +63,7 @@ export type CubeApi = {
   setTheme: (theme: "classic" | "neon" | "halloween" | "pastel") => void;
   setCustomColors: (colors: Record<string, string>) => void;
   setHaptics: (enabled: boolean) => void;
+  setLightingSettings: (settings: LightingSettings) => void;
 };
 
 type Hooks = {
@@ -178,6 +188,14 @@ export class CubeEngine {
   private readonly sfx = new Sfx();
   private readonly boxRoot = new Group();
   private readonly boxLid = new Group();
+  private lightingLights!: {
+    ambient: AmbientLight;
+    hemisphere: HemisphereLight;
+    camera: DirectionalLight;
+    fill: DirectionalLight;
+    rim: DirectionalLight;
+    shadows: DirectionalLight;
+  };
 
   private boxY = 0;
   private boxTargetY = 0;
@@ -1623,30 +1641,39 @@ export class CubeEngine {
 
   private buildLights(scene: Scene) {
     // Luz ambiental suave para que las sombras no sean negras puras
-    const amb = new AmbientLight("#ffffff", 0.6);
-    const hemi = new HemisphereLight("#ffffff", "#ffffff", 0.6);
+    const amb = new AmbientLight("#ffffff", 0);
+    const hemi = new HemisphereLight("#ffffff", "#ffffff", 0);
 
     // Luz principal que viaja CON la cámara
-    const cameraLight = new DirectionalLight("#ffffff", 0.9);
+    const cameraLight = new DirectionalLight("#ffffff", 0);
     cameraLight.position.set(0, 0, 1); // Un poco adelante de la cámara
     this.camera.add(cameraLight); // ¡La luz es hija de la cámara!
     scene.add(this.camera); // La cámara debe estar en la escena
 
     // Luces de relleno fijas para dar volumen (opcional)
-    const fill = new DirectionalLight("#9fdfff", 0.3);
+    const fill = new DirectionalLight("#9fdfff", 0);
     fill.position.set(-7, 3.2, -4);
 
-    const rim = new DirectionalLight("#ffb25a", 0.2);
+    const rim = new DirectionalLight("#ffb25a", 0);
     rim.position.set(-2, 4, -8);
 
     // IMPORTANTE: La sombra ya no la proyecta la luz de la cámara
     // (porque se mueve y la sombra "bailaría"). La proyecta una luz fija.
-    const shadowLight = new DirectionalLight("#ffffff", 0.8);
+    const shadowLight = new DirectionalLight("#ffffff", 0);
     shadowLight.position.set(5, 10, 7);
     shadowLight.castShadow = true;
     shadowLight.shadow.mapSize.width = 1024;
     shadowLight.shadow.mapSize.height = 1024;
     shadowLight.shadow.bias = -0.001;
+
+    this.lightingLights = {
+      ambient: amb,
+      hemisphere: hemi,
+      camera: cameraLight,
+      fill,
+      rim,
+      shadows: shadowLight,
+    };
 
     for (const obj of [hemi, amb, fill, rim, shadowLight]) {
       scene.add(obj);
@@ -1664,6 +1691,15 @@ export class CubeEngine {
       turns: () => this.history.length,
       solveAsPlayer: () => this.solveAsPlayer(),
     };
+  }
+
+  public setLightingSettings(settings: LightingSettings) {
+    this.lightingLights.ambient.intensity = clamp(settings.ambient, 0, 1);
+    this.lightingLights.hemisphere.intensity = clamp(settings.hemisphere, 0, 1);
+    this.lightingLights.camera.intensity = clamp(settings.camera, 0, 1);
+    this.lightingLights.fill.intensity = clamp(settings.fill, 0, 1);
+    this.lightingLights.rim.intensity = clamp(settings.rim, 0, 1);
+    this.lightingLights.shadows.intensity = clamp(settings.shadows, 0, 1);
   }
 
   public setSensitivity(val: number) {

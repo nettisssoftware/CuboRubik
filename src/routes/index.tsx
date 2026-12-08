@@ -1,17 +1,27 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import type { CubeApi, Phase } from "@/game/CubeStage";
+import type { CubeApi, LightingSettings, Phase } from "@/game/CubeStage";
 import { SettingsMenu } from "@/components/ui/SettingsMenu";
 import { useSettings } from "@/components/ui/useSettings";
 
 export const Route = createFileRoute("/")({ component: Home });
 type StageComponent = typeof import("@/game/CubeStage").CubeStage;
 
+const INITIAL_LIGHTING: LightingSettings = {
+  ambient: 0,
+  hemisphere: 0,
+  camera: 0,
+  fill: 0,
+  rim: 0,
+  shadows: 0,
+};
+
 function Home() {
   const [phase, setPhase] = useState<Phase>("ready");
   const [hint, setHint] = useState(true);
   const [caseRemoved, setCaseRemoved] = useState(false);
   const [Stage, setStage] = useState<StageComponent | null>(null);
+  const [lighting, setLighting] = useState<LightingSettings>(INITIAL_LIGHTING);
   const api = useRef<CubeApi | null>(null);
   const pendingStart = useRef(false);
   const pendingReplay = useRef(false);
@@ -34,10 +44,11 @@ function Home() {
     current.setSfxEnabled(settings.sfxEnabled);
     current.setReducedMotion(settings.reducedMotion);
     current.setHaptics(settings.hapticsEnabled);
+    current.setLightingSettings(lighting);
     if (settings.theme === "custom") current.setCustomColors(settings.customColors);
     else current.setTheme(settings.theme);
   }, [settings.cameraSensitivity, settings.moveSensitivity, settings.sfxEnabled,
-      settings.reducedMotion, settings.hapticsEnabled, settings.theme, settings.customColors]);
+      settings.reducedMotion, settings.hapticsEnabled, settings.theme, settings.customColors, lighting]);
 
   const handleSettingsChange = (patch: Partial<typeof settings>) => {
     if (patch.saveProgress === false) updateSettings({ ...patch, savedGame: null });
@@ -63,6 +74,7 @@ function Home() {
       <div className="stage">
         {Stage && isLoaded ? <Stage
           settings={settings}
+          lighting={lighting}
           onSaveState={handleSaveState}
           onCaseStateChange={state => updateSetting("savedBox", state)}
           onCaseVisibilityChange={setCaseRemoved}
@@ -75,6 +87,7 @@ function Home() {
             next.setSfxEnabled(settings.sfxEnabled);
             next.setReducedMotion(settings.reducedMotion);
             next.setHaptics(settings.hapticsEnabled);
+            next.setLightingSettings(lighting);
             if (settings.theme === "custom") next.setCustomColors(settings.customColors);
             else next.setTheme(settings.theme);
             if (pendingStart.current) { pendingStart.current = false; next.start(); }
@@ -83,7 +96,13 @@ function Home() {
         /> : null}
       </div>
       <div className="vignette" />
-      <SettingsMenu settings={settings} onChange={handleSettingsChange} onClear={clearAllData} />
+      <SettingsMenu
+        settings={settings}
+        lighting={lighting}
+        onChange={handleSettingsChange}
+        onLightingChange={setLighting}
+        onClear={clearAllData}
+      />
       <header className="hud">
         <div className="brand"><p className="wordmark">ZUN CUBE</p><p className="kicker">SIMULATOR 3×3</p></div>
         <div className="hud-copy">

@@ -365,3 +365,9 @@ input:checked + .slider.round:before {
   letter-spacing: 0.32em;
   text-indent: 0.32em;
 }
+
+
+/* Nota de los controles experimentales de iluminación */
+.lighting-experiment-note {
+  padding: 0 20px 16px;
+}
