@@ -1219,7 +1219,6 @@ export class CubeEngine {
       stickerMats.set(id, mat);
       this.mats.push(mat);
     }
-    this.stickerMaterials.push(...stickerMats.values());
 
     return createSolved().map((data, id) => {
       const mesh = new Group();
@@ -1352,15 +1351,6 @@ export class CubeEngine {
     shadowLight.shadow.mapSize.width = 1024;
     shadowLight.shadow.mapSize.height = 1024;
     shadowLight.shadow.bias = -0.001;
-
-    this.lightingLights = {
-      ambient: amb,
-      hemisphere: hemi,
-      camera: cameraLight,
-      fill,
-      rim,
-      shadows: shadowLight,
-    };
 
     for (const obj of [hemi, amb, fill, rim, shadowLight]) {
       scene.add(obj);
