@@ -1500,11 +1500,11 @@ export class CubeEngine {
     for (const [id, hex] of Object.entries(FACE_HEX)) {
       const mat = new MeshPhysicalMaterial({
         color: hex,
-        roughness: 0.32,
+        roughness: 0.05,
         metalness: 0.0,
-        ior: 1.48,
-        clearcoat: 0.55,
-        clearcoatRoughness: 0.18,
+        ior: 1.5,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.02,
         envMapIntensity: 0.85,
       });
       stickerMats.set(id, mat);
@@ -1623,8 +1623,8 @@ export class CubeEngine {
 
   private buildLights(scene: Scene) {
     // Luz ambiental suave para que las sombras no sean negras puras
-    const amb = new AmbientLight("#ffffff", 0.8);
-    const hemi = new HemisphereLight("#ffffff", "#ffffff", 0.8);
+    const amb = new AmbientLight("#ffffff", 0.6);
+    const hemi = new HemisphereLight("#ffffff", "#ffffff", 0.6);
 
     // Luz principal que viaja CON la cámara
     const cameraLight = new DirectionalLight("#ffffff", 0.9);
