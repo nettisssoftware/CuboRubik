@@ -1,9 +1,6 @@
 import {
   AmbientLight,
-  BoxGeometry,
-  CylinderGeometry,
   DirectionalLight,
-  DoubleSide,
   Group,
   HemisphereLight,
   Matrix4,
@@ -25,7 +22,6 @@ import {
   applyWholeRotation,
   createSolved,
   faceColor,
-  hasDistinctFaceColors,
   isSolved,
   makeScramble,
   rotateAround,
@@ -44,23 +40,6 @@ import { FACE_HEX } from "./palette";
 
 export type Phase = "ready" | "scrambling" | "playing" | "won";
 
-export type LightingSettings = {
-  ambient: number;
-  hemisphere: number;
-  camera: number;
-  fill: number;
-  rim: number;
-  shadows: number;
-};
-
-export type StickerSettings = {
-  roughness: number;
-  metalness: number;
-  clearcoat: number;
-  clearcoatRoughness: number;
-  envMapIntensity: number;
-};
-
 export type CubeApi = {
   start: () => void;
   replay: () => void;
@@ -68,11 +47,7 @@ export type CubeApi = {
   setMoveSensitivity: (val: number) => void;
   setSfxEnabled: (enabled: boolean) => void;
   setReducedMotion: (enabled: boolean) => void;
-  setTheme: (theme: "classic" | "neon" | "halloween" | "pastel") => void;
-  setCustomColors: (colors: Record<string, string>) => void;
   setHaptics: (enabled: boolean) => void;
-  setLightingSettings: (settings: LightingSettings) => void;
-  setStickerSettings: (settings: StickerSettings) => void;
 };
 
 type Hooks = {
@@ -102,7 +77,6 @@ const AXIS_VEC = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 
 
 const TURN_MS = 0.16;
 const SCRAMBLE_MS = 0.092;
-const CASE_HIDDEN_Y = -6.2;
 const MIN_USER_ZOOM = 0.65;
 const MAX_USER_ZOOM = 1.95;
 
@@ -166,13 +140,6 @@ class Sfx {
     [523, 659, 784, 1046].forEach((n, i) => this.tone(n, 0.2, "triangle", 0.045, i * 0.08));
   }
 
-  caseClose() {
-    if (!this.enabled) return;
-    this.unlock();
-    this.tone(125, 0.055, "square", 0.035);
-    this.tone(390, 0.035, "triangle", 0.018, 0.008);
-  }
-
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
@@ -195,35 +162,6 @@ export class CubeEngine {
 
   private readonly raycaster = new Raycaster();
   private readonly sfx = new Sfx();
-  private readonly boxRoot = new Group();
-  private readonly boxLid = new Group();
-  private lightingLights!: {
-    ambient: AmbientLight;
-    hemisphere: HemisphereLight;
-    camera: DirectionalLight;
-    fill: DirectionalLight;
-    rim: DirectionalLight;
-    shadows: DirectionalLight;
-  };
-  private readonly stickerMaterials: MeshPhysicalMaterial[] = [];
-
-  private boxY = 0;
-  private boxTargetY = 0;
-  private lidAngle = 0;
-  private lidTargetAngle = 0;
-  private boxRemoved = false;
-  private boxMotion:
-    | "idle"
-    | "opening"
-    | "closing"
-    | "openingToHide"
-    | "lowering"
-    | "raising"
-    | "closingAfterRise" = "idle";
-  private cubeTapTimer: number | null = null;
-  public onCaseStateChange: ((state: { removed: boolean; lidOpen: boolean }) => void) | null = null;
-  public onCaseVisibilityChange: ((removed: boolean) => void) | null = null;
-
   private readonly owned: Object3D[] = [];
   private readonly geos: { dispose: () => void }[] = [];
   private readonly mats: { dispose: () => void }[] = [];
@@ -239,9 +177,6 @@ export class CubeEngine {
   public onStateChange: (() => void) | null = null;
 
   phase: Phase = "ready";
-
-  private currentTheme: string = "classic";
-  private currentCustomColors: Record<string, string> | null = null;
 
   private queue: Move[] = [];
   private anim: Anim | null = null;
@@ -274,18 +209,12 @@ export class CubeEngine {
 
   private pointers = new Map<number, { x: number; y: number; travel: number }>();
 
-  private mode: "none" | "pending" | "slice" | "orbit" | "pinch" | "protected" = "none";
+  private mode: "none" | "pending" | "slice" | "orbit" | "pinch" = "none";
 
   private downX = 0;
   private downY = 0;
   private downAt = 0;
-  private downButton = 0;
-  private downOnCube = false;
-  private downInsideSafeZone = false;
-
   private orbiting = false;
-  private autoResumeAt = 0;
-
   private slice: {
     axis: Axis;
     layer: Layer;
@@ -371,7 +300,6 @@ export class CubeEngine {
 
     this.pieces = this.buildPieces();
     this.buildLights(opts.scene);
-    this.buildCase(opts.scene);
     opts.scene.add(this.cubeRoot);
     this.owned.push(this.cubeRoot);
 
@@ -408,17 +336,16 @@ export class CubeEngine {
     const bob = this.phase === "ready" && !this.reduced ? Math.sin(this.time * 1.15) * 0.07 : 0;
 
     this.cubeRoot.position.y += (bob - this.cubeRoot.position.y) * (1 - Math.exp(-4 * d));
-    this.updateCase(d);
   }
 
   start() {
-    if (this.phase !== "ready" || this.boxRoot.visible) return;
+    if (this.phase !== "ready") return;
     this.sfx.unlock();
     this.beginScramble();
   }
 
   replay() {
-    if (this.phase !== "won" || this.boxRoot.visible) return;
+    if (this.phase !== "won") return;
     this.sfx.unlock();
     this.beginScramble();
   }
@@ -432,8 +359,7 @@ export class CubeEngine {
       this.phase === "scrambling" ||
       this.anim !== null ||
       this.queue.length > 0 ||
-      this.slice !== null ||
-      this.boxMotion !== "idle"
+      this.slice !== null
     )
       return false;
 
@@ -534,8 +460,6 @@ export class CubeEngine {
 
     this.vTheta = 0;
     this.vPhi = 0;
-    this.autoResumeAt = performance.now() + 1600;
-
     if (this.pointers.size >= 2) {
       this.cancelSlice(false);
       this.mode = "pinch";
@@ -546,12 +470,7 @@ export class CubeEngine {
     this.downX = e.clientX;
     this.downY = e.clientY;
     this.downAt = performance.now();
-    this.downButton = e.button;
-
-    // Calcular la zona circular en pantalla y fijar su clasificación para este gesto.
-    this.downInsideSafeZone = this.isInsideCubeSafeZone(e.clientX, e.clientY);
     const hit = e.button === 0 ? this.pick(e.clientX, e.clientY) : null;
-    this.downOnCube = hit !== null;
 
     if (e.button === 2 || e.button === 1) {
       this.mode = "orbit";
@@ -559,23 +478,21 @@ export class CubeEngine {
       return;
     }
 
-    if (this.phase !== "playing" || this.boxRoot.visible) {
+    if (this.phase !== "playing") {
       this.mode = "orbit";
       this.orbiting = true;
       return;
     }
 
-    // No iniciar otra capa durante una animación. Dentro del área protegida
-    // el gesto queda bloqueado; fuera se conserva la órbita de cámara.
     if (this.anim !== null || this.queue.length > 0 || this.slice !== null) {
-      this.mode = this.downInsideSafeZone ? "protected" : "orbit";
-      this.orbiting = this.mode === "orbit";
+      this.mode = "orbit";
+      this.orbiting = true;
       return;
     }
 
     if (!hit) {
-      this.mode = this.downInsideSafeZone ? "protected" : "orbit";
-      this.orbiting = this.mode === "orbit";
+      this.mode = "orbit";
+      this.orbiting = true;
       return;
     }
 
@@ -618,7 +535,7 @@ export class CubeEngine {
 
       if (choice === null || !this.pendingPiece) {
         // Un gesto ambiguo iniciado sobre el cubo no se convierte en órbita.
-        this.mode = "protected";
+        this.mode = "none";
         this.orbiting = false;
         this.pendingPiece = null;
         return;
@@ -639,21 +556,12 @@ export class CubeEngine {
     if (!p) return;
 
     if (this.pointers.size === 0) {
-      const tap = this.downButton === 0 && p.travel < 10 && performance.now() - this.downAt < 450;
-
-      if (tap && this.mode !== "slice" && this.mode !== "pinch" && this.downOnCube) {
-        this.handleCubeTap();
-      }
-
       if (this.mode === "slice") this.releaseSlice();
 
       this.mode = "none";
       this.orbiting = false;
       this.pinch = null;
       this.pendingPiece = null;
-      this.downOnCube = false;
-      this.downInsideSafeZone = false;
-      this.autoResumeAt = performance.now() + 1400;
 
       return;
     }
@@ -678,9 +586,6 @@ export class CubeEngine {
     // A cancelled pointer is not a successful release: return any active slice.
     this.cancelSlice(false);
     this.pendingPiece = null;
-    this.downOnCube = false;
-    this.downInsideSafeZone = false;
-    this.downButton = -1;
     this.downAt = 0;
     this.pinch = null;
     this.vTheta = 0;
@@ -706,7 +611,6 @@ export class CubeEngine {
 
     this.mode = "none";
     this.orbiting = false;
-    this.autoResumeAt = performance.now() + 1400;
   }
 
   onWheel(e: WheelEvent) {
@@ -735,11 +639,6 @@ export class CubeEngine {
     this.logoTexture.dispose();
     this.sfx.dispose();
 
-    if (this.cubeTapTimer !== null) {
-      window.clearTimeout(this.cubeTapTimer);
-      this.cubeTapTimer = null;
-    }
-
     for (const obj of this.owned) {
       obj.parent?.remove(obj);
     }
@@ -751,7 +650,7 @@ export class CubeEngine {
   }
 
   solveAsPlayer() {
-    if (this.boxRoot.visible || this.anim || this.mode === "slice") return;
+    if (this.anim || this.mode === "slice") return;
 
     const hist = this.history.splice(0);
 
@@ -771,183 +670,6 @@ export class CubeEngine {
     this.hooks.onPhase(this.phase);
 
     this.enqueueQuarters(1, 1, -1, true, true);
-  }
-
-  private handleCubeTap() {
-    this.sfx.unlock();
-    if (this.cubeTapTimer !== null) {
-      window.clearTimeout(this.cubeTapTimer);
-      this.cubeTapTimer = null;
-      this.toggleBoxVisibility();
-      return;
-    }
-    this.cubeTapTimer = window.setTimeout(() => {
-      this.cubeTapTimer = null;
-      if (this.boxMotion !== "idle" || this.boxRemoved) return;
-      this.lidTargetAngle = Math.abs(this.lidAngle) < 0.1 ? -Math.PI / 2 : 0;
-      this.boxMotion = this.lidTargetAngle < 0 ? "opening" : "closing";
-      this.onCaseStateChange?.({ removed: false, lidOpen: this.lidTargetAngle < 0 });
-    }, 420);
-  }
-
-  private toggleBoxVisibility() {
-    if (this.boxMotion !== "idle" || this.anim || this.slice || this.queue.length > 0) return;
-    if (this.boxRemoved) {
-      this.boxRoot.visible = true;
-      this.onCaseVisibilityChange?.(false);
-      this.boxY = CASE_HIDDEN_Y;
-      this.boxTargetY = 0;
-      this.lidAngle = -Math.PI / 2;
-      this.lidTargetAngle = -Math.PI / 2;
-      this.boxLid.rotation.x = this.lidAngle;
-      this.boxMotion = "raising";
-      this.onCaseStateChange?.({ removed: false, lidOpen: false });
-    } else {
-      this.lidTargetAngle = -Math.PI / 2;
-      this.boxMotion = "openingToHide";
-      this.onCaseStateChange?.({ removed: true, lidOpen: true });
-    }
-  }
-
-  public setCaseState(state?: { removed: boolean; lidOpen: boolean } | null) {
-    const removed = Boolean(state?.removed);
-    const lidOpen = removed || Boolean(state?.lidOpen);
-    this.boxRemoved = removed;
-    this.boxMotion = "idle";
-    this.boxY = removed ? CASE_HIDDEN_Y : 0;
-    this.boxTargetY = this.boxY;
-    this.lidAngle = lidOpen ? -Math.PI / 2 : 0;
-    this.lidTargetAngle = this.lidAngle;
-    this.boxLid.rotation.x = this.lidAngle;
-    this.boxRoot.position.set(0, this.cubeRoot.position.y + this.boxY, 0);
-    this.boxRoot.visible = !removed;
-    this.onCaseVisibilityChange?.(removed);
-  }
-
-  public getCaseState() {
-    return { removed: this.boxRemoved, lidOpen: this.boxRemoved || this.lidAngle < -0.1 };
-  }
-
-  private finishCaseTransition() {
-    this.boxMotion = "idle";
-    this.onCaseStateChange?.(this.getCaseState());
-  }
-
-  private updateCase(dt: number) {
-    const smooth = 1 - Math.exp(-10 * dt);
-    const angleWasMoving = Math.abs(this.lidTargetAngle - this.lidAngle) > 0.002;
-    const boxWasMoving = Math.abs(this.boxTargetY - this.boxY) > 0.002;
-    this.boxY += (this.boxTargetY - this.boxY) * smooth;
-    this.lidAngle += (this.lidTargetAngle - this.lidAngle) * smooth;
-    if (Math.abs(this.boxTargetY - this.boxY) < 0.002) this.boxY = this.boxTargetY;
-    if (Math.abs(this.lidTargetAngle - this.lidAngle) < 0.002) this.lidAngle = this.lidTargetAngle;
-    this.boxRoot.position.set(0, this.cubeRoot.position.y + this.boxY, 0);
-    this.boxLid.rotation.x = this.lidAngle;
-
-    if (this.boxMotion === "openingToHide" && !angleWasMoving) {
-      this.boxTargetY = CASE_HIDDEN_Y;
-      this.boxMotion = "lowering";
-    } else if (this.boxMotion === "lowering" && !boxWasMoving) {
-      this.boxRemoved = true;
-      this.boxRoot.visible = false;
-      this.onCaseVisibilityChange?.(true);
-      this.finishCaseTransition();
-    } else if (this.boxMotion === "raising" && !boxWasMoving) {
-      this.lidTargetAngle = 0;
-      this.boxMotion = "closingAfterRise";
-    } else if (this.boxMotion === "closingAfterRise" && !angleWasMoving) {
-      this.boxRemoved = false;
-      this.sfx.caseClose();
-      this.finishCaseTransition();
-    } else if (this.boxMotion === "opening" && !angleWasMoving) {
-      this.finishCaseTransition();
-    } else if (this.boxMotion === "closing" && !angleWasMoving) {
-      this.sfx.caseClose();
-      this.finishCaseTransition();
-    }
-  }
-
-  private buildCase(scene: Scene) {
-    const size = 3.34;
-    const half = size / 2;
-    const thickness = 0.075;
-    const wallHeight = size / 2;
-    const wallCenter = -size / 4;
-
-    const baseMaterial = new MeshPhysicalMaterial({
-      color: "#ffffff",
-      roughness: 0.28,
-      metalness: 0,
-      clearcoat: 0.55,
-      clearcoatRoughness: 0.22,
-    });
-    const lidMaterial = new MeshPhysicalMaterial({
-      color: "#ffffff",
-      roughness: 0.16,
-      metalness: 0,
-      clearcoat: 1,
-      clearcoatRoughness: 0.08,
-      side: DoubleSide,
-    });
-    const hingeMaterial = new MeshPhysicalMaterial({
-      color: "#ffffff",
-      roughness: 0.3,
-      metalness: 0.72,
-      clearcoat: 0.65,
-    });
-    this.mats.push(baseMaterial, lidMaterial, hingeMaterial);
-
-    const slabGeometry = new BoxGeometry(size, thickness, size);
-    const xWallGeometry = new BoxGeometry(thickness, wallHeight, size);
-    const zWallGeometry = new BoxGeometry(size, wallHeight, thickness);
-    const hingeGeometry = new CylinderGeometry(0.065, 0.065, 0.26, 8);
-    this.geos.push(slabGeometry, xWallGeometry, zWallGeometry, hingeGeometry);
-
-    const addPanel = (
-      parent: Group,
-      geometry: BoxGeometry,
-      material: MeshPhysicalMaterial,
-      x: number,
-      y: number,
-      z: number,
-    ) => {
-      const mesh = new Mesh(geometry, material);
-      mesh.position.set(x, y, z);
-      mesh.castShadow = false;
-      mesh.receiveShadow = false;
-      parent.add(mesh);
-    };
-
-    // Mitad inferior: plástico blanco sólido y opaco.
-    addPanel(this.boxRoot, slabGeometry, baseMaterial, 0, -half, 0);
-    addPanel(this.boxRoot, xWallGeometry, baseMaterial, -half + thickness / 2, wallCenter, 0);
-    addPanel(this.boxRoot, xWallGeometry, baseMaterial, half - thickness / 2, wallCenter, 0);
-    addPanel(this.boxRoot, zWallGeometry, baseMaterial, 0, wallCenter, -half + thickness / 2);
-    addPanel(this.boxRoot, zWallGeometry, baseMaterial, 0, wallCenter, half - thickness / 2);
-
-    // Mitad superior: tapa semitransparente con pivote en las bisagras traseras.
-    this.boxLid.position.set(0, 0, -half + thickness / 2);
-    addPanel(this.boxLid, slabGeometry, lidMaterial, 0, half, half);
-    addPanel(this.boxLid, xWallGeometry, lidMaterial, -half + thickness / 2, half / 2, half);
-    addPanel(this.boxLid, xWallGeometry, lidMaterial, half - thickness / 2, half / 2, half);
-    addPanel(this.boxLid, zWallGeometry, lidMaterial, 0, half / 2, size - thickness / 2);
-    // Cierra el lateral posterior para completar la tapa junto a las bisagras.
-    addPanel(this.boxLid, zWallGeometry, lidMaterial, 0, half / 2, thickness / 2);
-    this.boxRoot.add(this.boxLid);
-
-    // Bisagras visibles en la unión posterior entre la base y la tapa.
-    for (const x of [-1.05, 1.05]) {
-      const hinge = new Mesh(hingeGeometry, hingeMaterial);
-      hinge.rotation.z = Math.PI / 2;
-      hinge.position.set(x, 0, -half);
-      hinge.castShadow = false;
-      hinge.receiveShadow = false;
-      this.boxRoot.add(hinge);
-    }
-
-    this.boxRoot.position.y = this.cubeRoot.position.y;
-    scene.add(this.boxRoot);
-    this.owned.push(this.boxRoot);
   }
 
   private beginScramble() {
@@ -1303,35 +1025,6 @@ export class CubeEngine {
    * proyección de las ocho esquinas del volumen del cubo: responde a zoom,
    * perspectiva, orientación y tamaño del viewport sin usar medidas fijas.
    */
-  private isInsideCubeSafeZone(clientX: number, clientY: number): boolean {
-    const rect = this.dom.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return false;
-
-    this.camera.updateMatrixWorld(true);
-    this.cubeRoot.updateMatrixWorld(true);
-
-    const center = new Vector3(0, this.cubeRoot.position.y, 0).project(this.camera);
-    const centerX = rect.left + (center.x * 0.5 + 0.5) * rect.width;
-    const centerY = rect.top + (-center.y * 0.5 + 0.5) * rect.height;
-
-    const extent = 1.9;
-    let projectedRadius = 0;
-    for (const x of [-extent, extent]) {
-      for (const y of [-extent, extent]) {
-        for (const z of [-extent, extent]) {
-          const corner = new Vector3(x, y + this.cubeRoot.position.y, z).project(this.camera);
-          const px = rect.left + (corner.x * 0.5 + 0.5) * rect.width;
-          const py = rect.top + (-corner.y * 0.5 + 0.5) * rect.height;
-          projectedRadius = Math.max(projectedRadius, Math.hypot(px - centerX, py - centerY));
-        }
-      }
-    }
-
-    // 14 % de holgura más 10 px para cubrir el contorno y tolerancias táctiles.
-    const safeRadius = projectedRadius * 1.14 + 10;
-    return Math.hypot(clientX - centerX, clientY - centerY) <= safeRadius;
-  }
-
   private orbitBy(dx: number, dy: number) {
     const now = performance.now();
     const dt = Math.max(0.008, (now - this.downAt) / 1000);
@@ -1392,12 +1085,6 @@ export class CubeEngine {
   }
 
   private updateCamera(dt: number) {
-    const now = performance.now();
-
-    if (this.phase === "ready" && !this.orbiting && !this.reduced && now > this.autoResumeAt) {
-      this.theta += dt * 0.22;
-    }
-
     if (!this.orbiting) {
       this.theta += this.vTheta * dt;
 
@@ -1469,12 +1156,6 @@ export class CubeEngine {
       quatFromOri(piece.ori, piece.mesh.quaternion, this.tmpA, this.tmpB, this.tmpC);
     }
 
-    // Aplicar el tema guardado en memoria
-    if (this.currentCustomColors) {
-      this.applyCustomColors(this.currentCustomColors);
-    } else {
-      this.applyTheme(this.currentTheme as any);
-    }
   }
 
   private pick(clientX: number, clientY: number): { piece: Piece; point: Vector3 } | null {
@@ -1528,12 +1209,12 @@ export class CubeEngine {
     for (const [id, hex] of Object.entries(FACE_HEX)) {
       const mat = new MeshPhysicalMaterial({
         color: hex,
-        roughness: 0,
-        metalness: 0,
+        roughness: 0.00,
+        metalness: 0.04,
         ior: 1.5,
-        clearcoat: 0,
-        clearcoatRoughness: 0,
-        envMapIntensity: 0,
+        clearcoat: 0.90,
+        clearcoatRoughness: 0.06,
+        envMapIntensity: 0.84,
       });
       stickerMats.set(id, mat);
       this.mats.push(mat);
@@ -1651,26 +1332,21 @@ export class CubeEngine {
   }
 
   private buildLights(scene: Scene) {
-    // Luz ambiental suave para que las sombras no sean negras puras
-    const amb = new AmbientLight("#ffffff", 0);
-    const hemi = new HemisphereLight("#ffffff", "#ffffff", 0);
+    const amb = new AmbientLight("#ffffff", 0.88);
+    const hemi = new HemisphereLight("#ffffff", "#ffffff", 0.88);
 
-    // Luz principal que viaja CON la cámara
-    const cameraLight = new DirectionalLight("#ffffff", 0);
+    const cameraLight = new DirectionalLight("#ffffff", 0.90);
     cameraLight.position.set(0, 0, 1); // Un poco adelante de la cámara
     this.camera.add(cameraLight); // ¡La luz es hija de la cámara!
     scene.add(this.camera); // La cámara debe estar en la escena
 
-    // Luces de relleno fijas para dar volumen (opcional)
-    const fill = new DirectionalLight("#9fdfff", 0);
+    const fill = new DirectionalLight("#9fdfff", 0.38);
     fill.position.set(-7, 3.2, -4);
 
-    const rim = new DirectionalLight("#ffb25a", 0);
+    const rim = new DirectionalLight("#ffb25a", 0.38);
     rim.position.set(-2, 4, -8);
 
-    // IMPORTANTE: La sombra ya no la proyecta la luz de la cámara
-    // (porque se mueve y la sombra "bailaría"). La proyecta una luz fija.
-    const shadowLight = new DirectionalLight("#ffffff", 0);
+    const shadowLight = new DirectionalLight("#ffffff", 0.38);
     shadowLight.position.set(5, 10, 7);
     shadowLight.castShadow = true;
     shadowLight.shadow.mapSize.width = 1024;
@@ -1704,131 +1380,12 @@ export class CubeEngine {
     };
   }
 
-  public setLightingSettings(settings: LightingSettings) {
-    this.lightingLights.ambient.intensity = clamp(settings.ambient, 0, 1);
-    this.lightingLights.hemisphere.intensity = clamp(settings.hemisphere, 0, 1);
-    this.lightingLights.camera.intensity = clamp(settings.camera, 0, 1);
-    this.lightingLights.fill.intensity = clamp(settings.fill, 0, 1);
-    this.lightingLights.rim.intensity = clamp(settings.rim, 0, 1);
-    this.lightingLights.shadows.intensity = clamp(settings.shadows, 0, 1);
-  }
-
-  public setStickerSettings(settings: StickerSettings) {
-    for (const material of this.stickerMaterials) {
-      material.roughness = clamp(settings.roughness, 0, 1);
-      material.metalness = clamp(settings.metalness, 0, 1);
-      material.clearcoat = clamp(settings.clearcoat, 0, 1);
-      material.clearcoatRoughness = clamp(settings.clearcoatRoughness, 0, 1);
-      material.envMapIntensity = clamp(settings.envMapIntensity, 0, 1);
-    }
-  }
-
   public setSensitivity(val: number) {
     this.sens = clamp(val, 0.001, 0.01);
   }
 
   public setMoveSensitivity(val: number) {
     this.moveSens = clamp(val, 0.5, 2);
-  }
-
-  // Función interna para pintar los colores personalizados
-  private applyCustomColors(colors: Record<string, string>) {
-    for (const piece of this.pieces) {
-      piece.mesh.children.forEach((child) => {
-        if (child instanceof Group) {
-          child.children.forEach((meshPart) => {
-            if (meshPart instanceof Mesh && meshPart.userData.stickerColor) {
-              const colorId = meshPart.userData.stickerColor;
-              const newHex = colors[colorId];
-              if (newHex && meshPart.material instanceof MeshPhysicalMaterial) {
-                if (meshPart.material.map) return; // Proteger logo
-                meshPart.material.color.set(newHex);
-                meshPart.material.emissive.set(0x000000);
-              }
-            }
-          });
-        }
-      });
-    }
-  }
-
-  // Función interna para pintar los temas predefinidos
-  private applyTheme(theme: "classic" | "neon" | "halloween" | "pastel") {
-    const palettes = {
-      classic: {
-        R: "#cd0009",
-        O: "#bc4e00",
-        W: "#ffffff",
-        Y: "#e2b800",
-        G: "#009b48",
-        B: "#0057d9",
-      },
-      neon: {
-        R: "#ff003c",
-        O: "#ff7b00",
-        W: "#ffffff",
-        Y: "#ffee00",
-        G: "#00ff41",
-        B: "#00b3ff",
-      },
-      pastel: {
-        R: "#ff5353",
-        O: "#ffa502",
-        W: "#ffffff",
-        Y: "#ffe05e",
-        G: "#33ff87",
-        B: "#74d1ff",
-      },
-      halloween: {
-        R: "#ff3300",
-        O: "#ff8c00",
-        W: "#ffffff",
-        Y: "#ffcc00",
-        G: "#00cc44",
-        B: "#0053cc",
-      },
-    };
-    const colors = palettes[theme];
-
-    for (const piece of this.pieces) {
-      piece.mesh.children.forEach((child) => {
-        if (child instanceof Group) {
-          child.children.forEach((meshPart) => {
-            if (meshPart instanceof Mesh && meshPart.userData.stickerColor) {
-              const colorId = meshPart.userData.stickerColor;
-              if (colorId && colors[colorId as keyof typeof colors]) {
-                const newHex = colors[colorId as keyof typeof colors];
-                if (meshPart.material.map) return; // Proteger logo
-
-                if (meshPart.material instanceof MeshPhysicalMaterial) {
-                  meshPart.material.color.set(newHex);
-                  meshPart.material.emissive.set(0x000000);
-                }
-              }
-            }
-          });
-        }
-      });
-    }
-  }
-
-  public setCustomColors(colors: Record<string, string>) {
-    if (!hasDistinctFaceColors(colors)) {
-      console.warn(
-        "Paleta personalizada rechazada: cada cara necesita un ID y un HEX válido y visualmente distinto.",
-      );
-      return;
-    }
-
-    this.currentTheme = "custom";
-    this.currentCustomColors = colors;
-    this.applyCustomColors(colors);
-  }
-
-  public setTheme(theme: "classic" | "neon" | "halloween" | "pastel") {
-    this.currentTheme = theme;
-    this.currentCustomColors = null;
-    this.applyTheme(theme);
   }
 
   public getSaveState() {
@@ -1858,27 +1415,18 @@ export class CubeEngine {
     }
   }
 
-  // NUEVO: Método para inicializar todos los ajustes de golpe
   public initSettings(settings: {
     cameraSensitivity: number;
     moveSensitivity: number;
     sfxEnabled: boolean;
     reducedMotion: boolean;
     hapticsEnabled: boolean;
-    theme: string;
-    customColors?: Record<string, string>;
   }) {
     this.setSensitivity(settings.cameraSensitivity);
     this.setMoveSensitivity(settings.moveSensitivity);
     this.setSfxEnabled(settings.sfxEnabled);
     this.setReducedMotion(settings.reducedMotion);
     this.setHaptics(settings.hapticsEnabled);
-
-    if (settings.theme === "custom" && settings.customColors) {
-      this.setCustomColors(settings.customColors);
-    } else {
-      this.setTheme(settings.theme as any);
-    }
   }
 }
 

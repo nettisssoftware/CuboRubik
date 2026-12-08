@@ -57,41 +57,6 @@ export function isValidSavedGame(value: unknown): value is SavedGameState {
   );
 }
 
-const FACE_COLOR_IDS: FaceColor[] = ["R", "O", "W", "Y", "G", "B"];
-
-/**
- * Rejects incomplete palettes, invalid HEX values, and colors too close
- * to another face color. Both face IDs and rendered HEX values are checked.
- */
-export function hasDistinctFaceColors(colors: Record<string, string>): boolean {
-  if (!colors || typeof colors !== "object") return false;
-  const keys = Object.keys(colors).sort();
-  const expected = [...FACE_COLOR_IDS].sort();
-  if (keys.length !== expected.length || keys.some((key, i) => key !== expected[i])) return false;
-
-  const rgb = FACE_COLOR_IDS.map((id) => {
-    const hex = colors[id];
-    if (typeof hex !== "string" || !/^#[0-9a-fA-F]{6}$/.test(hex)) return null;
-    return [
-      Number.parseInt(hex.slice(1, 3), 16),
-      Number.parseInt(hex.slice(3, 5), 16),
-      Number.parseInt(hex.slice(5, 7), 16),
-    ];
-  });
-
-  if (rgb.some((value) => value === null)) return false;
-
-  for (let i = 0; i < rgb.length; i++) {
-    for (let j = i + 1; j < rgb.length; j++) {
-      const a = rgb[i]!;
-      const b = rgb[j]!;
-      if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 48) return false;
-    }
-  }
-
-  return true;
-}
-
 const ID: Ori = [
   [1, 0, 0],
   [0, 1, 0],
