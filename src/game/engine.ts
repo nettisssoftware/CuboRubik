@@ -36,7 +36,7 @@ import {
 } from "./cube-math";
 import { createGanGeometries, ganRoll } from "./gan-skin";
 import { createNucleoCore } from "./nucleo-cube";
-import { FACE_HEX } from "./palette";
+import { FACE_HEX_GLOW } from "./palette";
 
 export type Phase = "ready" | "scrambling" | "playing" | "won";
 
@@ -1206,7 +1206,7 @@ export class CubeEngine {
     this.mats.push(plastic);
 
     const stickerMats = new Map<string, MeshPhysicalMaterial>();
-    for (const [id, hex] of Object.entries(FACE_HEX)) {
+    for (const [id, hex] of Object.entries(FACE_HEX_GLOW)) {
       const mat = new MeshPhysicalMaterial({
         color: hex,
         roughness: 0.00,
