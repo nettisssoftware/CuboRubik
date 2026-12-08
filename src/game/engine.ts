@@ -1487,7 +1487,7 @@ export class CubeEngine {
     this.cubeRoot.add(nucleo.group);
 
     const plastic = new MeshPhysicalMaterial({
-      color: "#749cb5",
+      color: "#94fff9",
       roughness: 0.24,
       metalness: 0.12,
       clearcoat: 0.9,
@@ -1623,8 +1623,8 @@ export class CubeEngine {
 
   private buildLights(scene: Scene) {
     // Luz ambiental suave para que las sombras no sean negras puras
-    const amb = new AmbientLight("#ffffff", 0.35);
-    const hemi = new HemisphereLight("#ffffff", "#ffffff", 0.4);
+    const amb = new AmbientLight("#ffffff", 0.8);
+    const hemi = new HemisphereLight("#ffffff", "#ffffff", 0.8);
 
     // Luz principal que viaja CON la cámara
     const cameraLight = new DirectionalLight("#ffffff", 0.9);
@@ -1641,7 +1641,7 @@ export class CubeEngine {
 
     // IMPORTANTE: La sombra ya no la proyecta la luz de la cámara
     // (porque se mueve y la sombra "bailaría"). La proyecta una luz fija.
-    const shadowLight = new DirectionalLight("#ffffff", 0.5);
+    const shadowLight = new DirectionalLight("#ffffff", 0.8);
     shadowLight.position.set(5, 10, 7);
     shadowLight.castShadow = true;
     shadowLight.shadow.mapSize.width = 1024;

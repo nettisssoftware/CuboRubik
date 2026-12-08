@@ -7,7 +7,7 @@
   --color-surface: #14141c;
   --color-fg: #0f0f0f;
   --color-muted: #2b271d;
-  --color-primary: #f0b429;
+  --color-primary: #FE2C55;
   --color-accent: #3b3b3b;
   --color-border: #2c2c36;
   --font-base: ui-sans-serif, system-ui, sans-serif;
@@ -42,7 +42,7 @@
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
-  background: #66abeb;
+  background: #ffffff;
   color: var(--color-fg);
 }
 
@@ -157,13 +157,11 @@
   padding: 0.72rem 1.8rem;
   border: 1px solid rgba(255, 255, 255, 0.28);
   border-radius: 999px;
-  background: linear-gradient(180deg, #ffff00, #ffbf00);
-  color: #000000;
+  background: #FE2C55;
+  color: #ffffff;
   font: 600 0.98rem/1 var(--font-sans);
   letter-spacing: 0.035em;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   transition: background 160ms ease, transform 160ms ease, box-shadow 160ms ease;
   touch-action: manipulation;
 }

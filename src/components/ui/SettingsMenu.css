@@ -7,9 +7,9 @@
   width: 35px;
   height: 35px;
   border-radius: 50%;
-  background: #4778ff;
+  background: #f7f7f7;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  color: white;
+  color: #1f1f1f;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -19,7 +19,8 @@
 }
 
 .settings-menu-btn:hover {
-  background: rgba(0, 0, 0, 0.8);
+  background: #ccc;
+  color: #000;
 }
 
 /* Overlay oscuro */
