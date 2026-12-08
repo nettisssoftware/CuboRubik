@@ -1,7 +1,7 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import { NoToneMapping, ACESFilmicToneMapping, type PerspectiveCamera as ThreeCamera } from "three";
-import { CubeEngine, type CubeApi, type LightingSettings, type Phase } from "./engine";
+import { CubeEngine, type CubeApi, type LightingSettings, type StickerSettings, type Phase } from "./engine";
 import type { GameSettings } from "@/components/ui/useSettings";
 
 type Props = {
@@ -10,6 +10,7 @@ type Props = {
   onApi: (api: CubeApi) => void;
   settings: GameSettings;
   lighting: LightingSettings;
+  stickers: StickerSettings;
   onSaveState: (state: any) => void;
   onCaseStateChange: (state: { removed: boolean; lidOpen: boolean }) => void;
   onCaseVisibilityChange: (removed: boolean) => void;
@@ -43,6 +44,7 @@ function Scene(props: Props) {
       customColors: initialSettings.customColors,
     });
     engine.setLightingSettings(propsRef.current.lighting);
+    engine.setStickerSettings(propsRef.current.stickers);
     engine.onStateChange = () => propsRef.current.onSaveState(engine.getSaveState());
     engine.onCaseStateChange = (state) => propsRef.current.onCaseStateChange(state);
     engine.onCaseVisibilityChange = (removed) => propsRef.current.onCaseVisibilityChange(removed);
@@ -60,6 +62,7 @@ function Scene(props: Props) {
       setCustomColors: (colors) => engine.setCustomColors(colors),
       setHaptics: (enabled) => engine.setHaptics(enabled),
       setLightingSettings: (settings) => engine.setLightingSettings(settings),
+      setStickerSettings: (settings) => engine.setStickerSettings(settings),
     });
 
     const element = gl.domElement;
@@ -106,6 +109,7 @@ function Scene(props: Props) {
     engine.setReducedMotion(props.settings.reducedMotion);
     engine.setHaptics(props.settings.hapticsEnabled);
     engine.setLightingSettings(props.lighting);
+    engine.setStickerSettings(props.stickers);
     if (props.settings.theme === "custom") engine.setCustomColors(props.settings.customColors);
     else engine.setTheme(props.settings.theme);
   }, [
@@ -117,6 +121,7 @@ function Scene(props: Props) {
     props.settings.theme,
     props.settings.customColors,
     props.lighting,
+    props.stickers,
   ]);
 
   useFrame((_, dt) => {
@@ -150,4 +155,4 @@ export function CubeStage(props: Props) {
   );
 }
 
-export type { CubeApi, LightingSettings, Phase };
+export type { CubeApi, LightingSettings, StickerSettings, Phase };

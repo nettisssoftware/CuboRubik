@@ -53,6 +53,14 @@ export type LightingSettings = {
   shadows: number;
 };
 
+export type StickerSettings = {
+  roughness: number;
+  metalness: number;
+  clearcoat: number;
+  clearcoatRoughness: number;
+  envMapIntensity: number;
+};
+
 export type CubeApi = {
   start: () => void;
   replay: () => void;
@@ -64,6 +72,7 @@ export type CubeApi = {
   setCustomColors: (colors: Record<string, string>) => void;
   setHaptics: (enabled: boolean) => void;
   setLightingSettings: (settings: LightingSettings) => void;
+  setStickerSettings: (settings: StickerSettings) => void;
 };
 
 type Hooks = {
@@ -196,6 +205,7 @@ export class CubeEngine {
     rim: DirectionalLight;
     shadows: DirectionalLight;
   };
+  private readonly stickerMaterials: MeshPhysicalMaterial[] = [];
 
   private boxY = 0;
   private boxTargetY = 0;
@@ -1518,16 +1528,17 @@ export class CubeEngine {
     for (const [id, hex] of Object.entries(FACE_HEX)) {
       const mat = new MeshPhysicalMaterial({
         color: hex,
-        roughness: 0.05,
-        metalness: 0.0,
+        roughness: 0,
+        metalness: 0,
         ior: 1.5,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.02,
-        envMapIntensity: 0.85,
+        clearcoat: 0,
+        clearcoatRoughness: 0,
+        envMapIntensity: 0,
       });
       stickerMats.set(id, mat);
       this.mats.push(mat);
     }
+    this.stickerMaterials.push(...stickerMats.values());
 
     return createSolved().map((data, id) => {
       const mesh = new Group();
@@ -1700,6 +1711,16 @@ export class CubeEngine {
     this.lightingLights.fill.intensity = clamp(settings.fill, 0, 1);
     this.lightingLights.rim.intensity = clamp(settings.rim, 0, 1);
     this.lightingLights.shadows.intensity = clamp(settings.shadows, 0, 1);
+  }
+
+  public setStickerSettings(settings: StickerSettings) {
+    for (const material of this.stickerMaterials) {
+      material.roughness = clamp(settings.roughness, 0, 1);
+      material.metalness = clamp(settings.metalness, 0, 1);
+      material.clearcoat = clamp(settings.clearcoat, 0, 1);
+      material.clearcoatRoughness = clamp(settings.clearcoatRoughness, 0, 1);
+      material.envMapIntensity = clamp(settings.envMapIntensity, 0, 1);
+    }
   }
 
   public setSensitivity(val: number) {

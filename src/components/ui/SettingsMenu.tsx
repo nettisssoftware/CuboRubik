@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import type { FaceColor, GameSettings } from "@/components/ui/useSettings";
-import type { LightingSettings } from "@/game/engine";
+import type { LightingSettings, StickerSettings } from "@/game/engine";
 import "@/components/ui/SettingsMenu.css";
 
 type Props = {
   settings: GameSettings;
   lighting: LightingSettings;
+  stickers: StickerSettings;
   onChange: (patch: Partial<GameSettings>) => void;
   onLightingChange: (settings: LightingSettings) => void;
+  onStickerChange: (settings: StickerSettings) => void;
   onClear: () => void;
 };
 
@@ -62,7 +64,7 @@ const THEME_PALETTES: Record<"classic" | "neon" | "pastel" | "halloween", FaceCo
   },
 };
 
-export function SettingsMenu({ settings, lighting, onChange, onLightingChange, onClear }: Props) {
+export function SettingsMenu({ settings, lighting, stickers, onChange, onLightingChange, onStickerChange, onClear }: Props) {
   const [isOpen, setIsOpen] = useState(false);
   const handleChange = <K extends keyof GameSettings>(key: K, value: GameSettings[K]) =>
     onChange({ [key]: value } as Pick<GameSettings, K>);
@@ -70,6 +72,8 @@ export function SettingsMenu({ settings, lighting, onChange, onLightingChange, o
     onChange({ customColors: { ...settings.customColors, [face]: color }, theme: "custom" });
   const handleLightingChange = (key: keyof LightingSettings, value: number) =>
     onLightingChange({ ...lighting, [key]: value });
+  const handleStickerChange = (key: keyof StickerSettings, value: number) =>
+    onStickerChange({ ...stickers, [key]: value });
   const handleThemeChange = (theme: keyof typeof THEME_PALETTES) =>
     onChange({ theme, customColors: THEME_PALETTES[theme] });
   const handleClear = () => {
@@ -253,6 +257,37 @@ export function SettingsMenu({ settings, lighting, onChange, onLightingChange, o
                       value={lighting[key]}
                       aria-label={label}
                       onChange={(event) => handleLightingChange(key, Number(event.target.value))}
+                      className="slider-range"
+                    />
+                  </div>
+                ))}
+                <p className="helper-text lighting-experiment-note">
+                  Controles experimentales: los cambios se aplican inmediatamente y se restablecen al recargar la página.
+                </p>
+              </div>
+
+              <p className="section-title">Ajustes de piezas</p>
+              <div className="settings-group">
+                {([
+                  ["roughness", "Rugosidad (roughness)"],
+                  ["metalness", "Metallicidad (metalness)"],
+                  ["clearcoat", "Capa de barniz (clearcoat)"],
+                  ["clearcoatRoughness", "Rugosidad del barniz"],
+                  ["envMapIntensity", "Intensidad del mapa ambiental"],
+                ] as const).map(([key, label]) => (
+                  <div className="setting-row column" key={key}>
+                    <div className="row-header">
+                      <span className="row-label">{label}</span>
+                      <span className="value-badge">{stickers[key].toFixed(2)}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.02"
+                      value={stickers[key]}
+                      aria-label={label}
+                      onChange={(event) => handleStickerChange(key, Number(event.target.value))}
                       className="slider-range"
                     />
                   </div>

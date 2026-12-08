@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import type { CubeApi, LightingSettings, Phase } from "@/game/CubeStage";
+import type { CubeApi, LightingSettings, StickerSettings, Phase } from "@/game/CubeStage";
 import { SettingsMenu } from "@/components/ui/SettingsMenu";
 import { useSettings } from "@/components/ui/useSettings";
 
@@ -16,12 +16,21 @@ const INITIAL_LIGHTING: LightingSettings = {
   shadows: 0,
 };
 
+const INITIAL_STICKERS: StickerSettings = {
+  roughness: 0,
+  metalness: 0,
+  clearcoat: 0,
+  clearcoatRoughness: 0,
+  envMapIntensity: 0,
+};
+
 function Home() {
   const [phase, setPhase] = useState<Phase>("ready");
   const [hint, setHint] = useState(true);
   const [caseRemoved, setCaseRemoved] = useState(false);
   const [Stage, setStage] = useState<StageComponent | null>(null);
   const [lighting, setLighting] = useState<LightingSettings>(INITIAL_LIGHTING);
+  const [stickers, setStickers] = useState<StickerSettings>(INITIAL_STICKERS);
   const api = useRef<CubeApi | null>(null);
   const pendingStart = useRef(false);
   const pendingReplay = useRef(false);
@@ -45,10 +54,11 @@ function Home() {
     current.setReducedMotion(settings.reducedMotion);
     current.setHaptics(settings.hapticsEnabled);
     current.setLightingSettings(lighting);
+    current.setStickerSettings(stickers);
     if (settings.theme === "custom") current.setCustomColors(settings.customColors);
     else current.setTheme(settings.theme);
   }, [settings.cameraSensitivity, settings.moveSensitivity, settings.sfxEnabled,
-      settings.reducedMotion, settings.hapticsEnabled, settings.theme, settings.customColors, lighting]);
+      settings.reducedMotion, settings.hapticsEnabled, settings.theme, settings.customColors, lighting, stickers]);
 
   const handleSettingsChange = (patch: Partial<typeof settings>) => {
     if (patch.saveProgress === false) updateSettings({ ...patch, savedGame: null });
@@ -75,6 +85,7 @@ function Home() {
         {Stage && isLoaded ? <Stage
           settings={settings}
           lighting={lighting}
+          stickers={stickers}
           onSaveState={handleSaveState}
           onCaseStateChange={state => updateSetting("savedBox", state)}
           onCaseVisibilityChange={setCaseRemoved}
@@ -88,6 +99,7 @@ function Home() {
             next.setReducedMotion(settings.reducedMotion);
             next.setHaptics(settings.hapticsEnabled);
             next.setLightingSettings(lighting);
+            next.setStickerSettings(stickers);
             if (settings.theme === "custom") next.setCustomColors(settings.customColors);
             else next.setTheme(settings.theme);
             if (pendingStart.current) { pendingStart.current = false; next.start(); }
@@ -101,6 +113,8 @@ function Home() {
         lighting={lighting}
         onChange={handleSettingsChange}
         onLightingChange={setLighting}
+        stickers={stickers}
+        onStickerChange={setStickers}
         onClear={clearAllData}
       />
       <header className="hud">
