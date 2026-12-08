@@ -78,7 +78,7 @@ type Anim = {
   sound: boolean;
 };
 
-const SPACING = 1.03;
+const SPACING = 1.04;
 const AXIS_VEC = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
 
 const TURN_MS = 0.16;
@@ -406,13 +406,16 @@ export class CubeEngine {
       this.queue.length > 0 ||
       this.slice !== null ||
       this.boxMotion !== "idle"
-    ) return false;
+    )
+      return false;
 
     const target = e.target;
     if (
       target instanceof HTMLElement &&
-      (target.isContentEditable || target.closest("input, textarea, select, button, [role='menu'], [role='dialog']"))
-    ) return false;
+      (target.isContentEditable ||
+        target.closest("input, textarea, select, button, [role='menu'], [role='dialog']"))
+    )
+      return false;
 
     let axis: Axis | null = null;
     let layer: Layer | null = null;
@@ -422,12 +425,26 @@ export class CubeEngine {
     if (e.key.startsWith("Arrow")) {
       wholeCube = true;
       if (e.shiftKey) {
-        if (e.key === "ArrowRight") { axis = 2; dir = 1; }
-        else if (e.key === "ArrowLeft") { axis = 2; dir = -1; }
-      } else if (e.key === "ArrowUp") { axis = 0; dir = 1; }
-      else if (e.key === "ArrowDown") { axis = 0; dir = -1; }
-      else if (e.key === "ArrowRight") { axis = 1; dir = 1; }
-      else if (e.key === "ArrowLeft") { axis = 1; dir = -1; }
+        if (e.key === "ArrowRight") {
+          axis = 2;
+          dir = 1;
+        } else if (e.key === "ArrowLeft") {
+          axis = 2;
+          dir = -1;
+        }
+      } else if (e.key === "ArrowUp") {
+        axis = 0;
+        dir = 1;
+      } else if (e.key === "ArrowDown") {
+        axis = 0;
+        dir = -1;
+      } else if (e.key === "ArrowRight") {
+        axis = 1;
+        dir = 1;
+      } else if (e.key === "ArrowLeft") {
+        axis = 1;
+        dir = -1;
+      }
     } else {
       const key = e.key.toUpperCase();
       const moves: Record<string, { axis: Axis; layer: Layer; dir: Dir }> = {
@@ -1483,12 +1500,12 @@ export class CubeEngine {
     for (const [id, hex] of Object.entries(FACE_HEX)) {
       const mat = new MeshPhysicalMaterial({
         color: hex,
-        roughness: 0.105,
+        roughness: 0.32,
         metalness: 0.0,
         ior: 1.48,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.035,
-        envMapIntensity: 1.35,
+        clearcoat: 0.55,
+        clearcoatRoughness: 0.18,
+        envMapIntensity: 0.85,
       });
       stickerMats.set(id, mat);
       this.mats.push(mat);
@@ -1515,12 +1532,12 @@ export class CubeEngine {
           mat = new MeshPhysicalMaterial({
             color: "#ffffff",
             map: this.logoTexture,
-            roughness: 0.105,
+            roughness: 0.32,
             metalness: 0.0,
             ior: 1.48,
-            clearcoat: 1.0,
-            clearcoatRoughness: 0.035,
-            envMapIntensity: 1.35,
+            clearcoat: 0.55,
+            clearcoatRoughness: 0.18,
+            envMapIntensity: 0.85,
           });
 
           // Registrar el material para su gestión.
@@ -1606,11 +1623,11 @@ export class CubeEngine {
 
   private buildLights(scene: Scene) {
     // Luz ambiental suave para que las sombras no sean negras puras
-    const amb = new AmbientLight("#ffffff", 0.8);
-    const hemi = new HemisphereLight("#ffffff", "#222222", 0.8);
+    const amb = new AmbientLight("#ffffff", 0.35);
+    const hemi = new HemisphereLight("#ffffff", "#ffffff", 0.4);
 
     // Luz principal que viaja CON la cámara
-    const cameraLight = new DirectionalLight("#ffffff", 1.5);
+    const cameraLight = new DirectionalLight("#ffffff", 0.9);
     cameraLight.position.set(0, 0, 1); // Un poco adelante de la cámara
     this.camera.add(cameraLight); // ¡La luz es hija de la cámara!
     scene.add(this.camera); // La cámara debe estar en la escena
@@ -1669,8 +1686,7 @@ export class CubeEngine {
               if (newHex && meshPart.material instanceof MeshPhysicalMaterial) {
                 if (meshPart.material.map) return; // Proteger logo
                 meshPart.material.color.set(newHex);
-                meshPart.material.emissive.set(newHex);
-                meshPart.material.emissiveIntensity = 0.05;
+                meshPart.material.emissive.set(0x000000);
               }
             }
           });
@@ -1729,12 +1745,7 @@ export class CubeEngine {
 
                 if (meshPart.material instanceof MeshPhysicalMaterial) {
                   meshPart.material.color.set(newHex);
-                  if (theme !== "classic") {
-                    meshPart.material.emissive.set(newHex);
-                    meshPart.material.emissiveIntensity = 0.15;
-                  } else {
-                    meshPart.material.emissive.set(0x000000);
-                  }
+                  meshPart.material.emissive.set(0x000000);
                 }
               }
             }

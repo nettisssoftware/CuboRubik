@@ -296,7 +296,7 @@ input:checked + .slider.round:before {
   width: 20px;
   height: 20px;
   border: 0;
-  border-radius: 50%;
+  border-radius: 5px;
   background: #FE2C55;
   box-shadow: 0 2px 6px rgba(0,0,0,0.2);
   cursor: pointer;
@@ -306,7 +306,7 @@ input:checked + .slider.round:before {
   -webkit-appearance: none;
   width: 20px;
   height: 20px;
-  border-radius: 50%;
+  border-radius: 5px;
   background: #FE2C55;
   box-shadow: 0 2px 6px rgba(0,0,0,0.2);
   cursor: pointer;

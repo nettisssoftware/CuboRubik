@@ -42,10 +42,7 @@
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
-  background-image: url("/arena.jpg");
-  background-position: center center;
-  background-repeat: no-repeat;
-  background-size: cover;
+  background: #66abeb;
   color: var(--color-fg);
 }
 
