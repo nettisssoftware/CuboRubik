@@ -56,10 +56,6 @@ function Scene(props: Props) {
     const move = (event: PointerEvent) => engine.onPointerMove(event);
     const up = (event: PointerEvent) => engine.onPointerUp(event);
     const cancel = (event: PointerEvent) => engine.onPointerCancel(event);
-    const wheel = (event: WheelEvent) => {
-      event.preventDefault();
-      engine.onWheel(event);
-    };
     const preventMenu = (event: Event) => event.preventDefault();
     const preventTouchScroll = (event: TouchEvent) => event.preventDefault();
     window.addEventListener("keydown", keydown);
@@ -67,7 +63,6 @@ function Scene(props: Props) {
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", cancel);
-    element.addEventListener("wheel", wheel, { passive: false });
     element.addEventListener("contextmenu", preventMenu);
     element.addEventListener("touchmove", preventTouchScroll, { passive: false });
 
@@ -77,7 +72,6 @@ function Scene(props: Props) {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", cancel);
-      element.removeEventListener("wheel", wheel);
       element.removeEventListener("contextmenu", preventMenu);
       element.removeEventListener("touchmove", preventTouchScroll);
       engine.dispose();

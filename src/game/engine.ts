@@ -75,10 +75,8 @@ type Anim = {
 const SPACING = 1.03;
 const AXIS_VEC = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
 
-const TURN_MS = 0.16;
+const TURN_MS = 0.18;
 const SCRAMBLE_MS = 0.092;
-const MIN_USER_ZOOM = 0.65;
-const MAX_USER_ZOOM = 1.95;
 
 class Sfx {
   private ctx: AudioContext | null = null;
@@ -199,7 +197,6 @@ export class CubeEngine {
   private radius = 12;
   private targetRadius = 12;
   private fitDist = 12;
-  private userZoom = 1;
 
   private vTheta = 0;
   private vPhi = 0;
@@ -228,10 +225,8 @@ export class CubeEngine {
   private pendingPiece: Piece | null = null;
 
   private pinch: {
-    dist: number;
     midX: number;
     midY: number;
-    zoom: number;
     theta: number;
     phi: number;
   } | null = null;
@@ -314,7 +309,7 @@ export class CubeEngine {
     const fov = (this.camera.fov * Math.PI) / 180;
     const aspect = w / h;
     const bound = 2.95;
-    const fill = Math.min(w, h) < 700 ? 0.5 : 0.6;
+    const fill = 0.82;
 
     const tanV = Math.tan(fov / 2);
     const tanH = tanV * aspect;
@@ -323,7 +318,7 @@ export class CubeEngine {
     const distH = bound / (tanH * fill);
 
     this.fitDist = Math.max(distV, distH);
-    this.setUserZoom(this.userZoom);
+    this.targetRadius = this.fitDist;
   }
 
   tick(dt: number) {
@@ -613,20 +608,6 @@ export class CubeEngine {
     this.orbiting = false;
   }
 
-  onWheel(e: WheelEvent) {
-    if (!Number.isFinite(e.deltaY) || e.deltaY === 0) return;
-
-    const factor = e.deltaY > 0 ? 1.08 : 0.92;
-    this.setUserZoom(this.userZoom * factor);
-  }
-
-  private setUserZoom(value: number) {
-    if (!Number.isFinite(value)) return;
-
-    this.userZoom = Math.min(MAX_USER_ZOOM, Math.max(MIN_USER_ZOOM, value));
-    this.targetRadius = this.fitDist * this.userZoom;
-  }
-
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
@@ -761,7 +742,7 @@ export class CubeEngine {
     anim.elapsed += dt;
 
     const t = Math.min(1, anim.elapsed / anim.dur);
-    const e = easeOutCubic(t);
+    const e = easeInOutCubic(t);
     const angle = anim.from + (anim.to - anim.from) * e;
 
     this.pose(anim.bases, anim.axis, angle);
@@ -897,7 +878,7 @@ export class CubeEngine {
       from: slice.angle,
       to: target,
       elapsed: 0,
-      dur: this.reduced ? 0.04 : 0.13 + Math.min(0.08, Math.abs(target - slice.angle) * 0.05),
+      dur: this.reduced ? 0.04 : Math.max(0.14, TURN_MS * Math.abs(target - slice.angle) / (Math.PI / 2)),
       quarters,
       bases: slice.bases,
       user: true,
@@ -1050,10 +1031,8 @@ export class CubeEngine {
     const b = pts[1]!;
 
     this.pinch = {
-      dist: Math.max(8, Math.hypot(a.x - b.x, a.y - b.y)),
       midX: (a.x + b.x) / 2,
       midY: (a.y + b.y) / 2,
-      zoom: this.userZoom,
       theta: this.theta,
       phi: this.phi,
     };
@@ -1071,11 +1050,8 @@ export class CubeEngine {
     const a = pts[0]!;
     const b = pts[1]!;
 
-    const dist = Math.max(8, Math.hypot(a.x - b.x, a.y - b.y));
     const midX = (a.x + b.x) / 2;
     const midY = (a.y + b.y) / 2;
-
-    this.setUserZoom(pinch.zoom * (pinch.dist / dist));
 
     this.theta = pinch.theta - (midX - pinch.midX) * this.sens;
 
@@ -1455,8 +1431,8 @@ function quatFromOri(ori: Cubie["ori"], q: Quaternion, x: Vector3, y: Vector3, z
 
 const basisM = new Matrix4();
 
-function easeOutCubic(t: number) {
-  return 1 - (1 - t) ** 3;
+function easeInOutCubic(t: number) {
+  return t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
 }
 
 function clamp(v: number, min: number, max: number) {

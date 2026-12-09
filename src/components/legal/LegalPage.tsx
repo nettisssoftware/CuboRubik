@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import "./LegalPage.css";
+import { useSettings } from "@/components/ui/useSettings";
 
 type Props = {
   title: string;
@@ -10,6 +11,7 @@ type Props = {
 };
 
 export function LegalPage({ title, updated, description, children }: Props) {
+  useSettings();
   return (
     <main className="legal-page">
       <div className="legal-container">

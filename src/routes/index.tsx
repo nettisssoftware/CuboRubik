@@ -81,7 +81,7 @@ function Home() {
           {phase === "ready" ? <button className="mix-button" type="button" onClick={handleMix}>Comenzar mezcla</button> : null}
           {phase === "scrambling" ? <p className="status">Mezclando el cubo...</p> : null}
           {phase === "playing" ? <p className="status">{hint
-            ? "Desliza una pieza para girarla. Arrastra el vacío para mover la cámara. Pellizca para acercar."
+            ? "Desliza una pieza para girarla. Arrastra el vacío para mover la cámara. Desplaza la vista con dos dedos."
             : "Arma las seis caras"}</p> : null}
           {phase === "won" ? <><p className="prompt" style={{ color: "var(--color-primary)", fontWeight: 600 }}>¡Cubo resuelto!</p>
             <button className="mix-button" type="button" onClick={handleMix}>Comenzar mezcla</button></> : null}

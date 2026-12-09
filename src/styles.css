@@ -16,6 +16,26 @@
   --radius: 1.25rem;
 }
 
+:root {
+  --ui-bg:#ffffff;--ui-panel:#f7f7f7;--ui-surface:#ffffff;--ui-text:#111111;
+  --ui-muted:#777777;--ui-border:#e9e9e9;--ui-danger:#b90a00;--ui-link:#2457c5;
+  color-scheme:light;
+}
+:root[data-theme="dark"] {
+  --color-bg:#101116;--color-fg:#f2f3f5;--color-muted:#b7bbc5;--color-accent:#c2c6d0;
+  --color-surface:#22252f;--color-border:#383b46;
+  --ui-bg:#111318;--ui-panel:#1a1c24;--ui-surface:#22252f;--ui-text:#f2f3f5;
+  --ui-muted:#a4a9b5;--ui-border:#353945;--ui-danger:#ff8179;--ui-link:#91b2ff;
+  color-scheme:dark;
+}
+:root[data-theme="custom"] {
+  --color-bg:#fbf7eb;--color-fg:#29251d;--color-muted:#665f50;--color-accent:#6b624f;
+  --color-surface:#fffaf0;--color-border:#e9dfc9;
+  --ui-bg:#fbf7eb;--ui-panel:#f8f1df;--ui-surface:#fffaf0;--ui-text:#29251d;
+  --ui-muted:#817761;--ui-border:#e9dfc9;--ui-danger:#a83228;--ui-link:#315da8;
+  color-scheme:light;
+}
+
 @layer base {
   html,
   body {
@@ -42,7 +62,7 @@
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
-  background: #ffffff;
+  background: var(--color-bg);
   color: var(--color-fg);
 }
 
@@ -165,7 +185,8 @@
   touch-action: manipulation;
 }
 .mix-button:hover {
-  background: rgba(18, 18, 24, 0.96);
+  background: var(--ui-panel);
+  color: var(--ui-text);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.26);
 }
 .mix-button:active {
