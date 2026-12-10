@@ -155,6 +155,7 @@ export class CubeEngine {
 
   private readonly pieces: Piece[];
   private readonly camera: PerspectiveCamera;
+  private cameraLight: DirectionalLight | null = null;
   private readonly dom: HTMLElement;
   private readonly hooks: Hooks;
 
@@ -619,6 +620,13 @@ export class CubeEngine {
     }
     this.logoTexture.dispose();
     this.sfx.dispose();
+
+    // La luz pertenece a esta instancia del motor, aunque sea hija de la cámara.
+    // Se retira al destruir el motor, pero permanece unida a la cámara durante su vida útil.
+    if (this.cameraLight) {
+      this.camera.remove(this.cameraLight);
+      this.cameraLight = null;
+    }
 
     for (const obj of this.owned) {
       obj.parent?.remove(obj);
@@ -1310,9 +1318,9 @@ export class CubeEngine {
     const amb = new AmbientLight("#ffffff", 0.88);
     const hemi = new HemisphereLight("#ffffff", "#ffffff", 0.88);
 
-    const cameraLight = new DirectionalLight("#ffffff", 0.90);
-    cameraLight.position.set(0, 0, 1); // Un poco adelante de la cámara
-    this.camera.add(cameraLight); // ¡La luz es hija de la cámara!
+    this.cameraLight = new DirectionalLight("#ffffff", 0.90);
+    this.cameraLight.position.set(0, 0, 1); // Un poco adelante de la cámara
+    this.camera.add(this.cameraLight); // La luz permanece como hija de la cámara.
     scene.add(this.camera); // La cámara debe estar en la escena
 
     const fill = new DirectionalLight("#9fdfff", 0.38);
@@ -1333,8 +1341,7 @@ export class CubeEngine {
       this.owned.push(obj);
     }
 
-    // La cameraLight ya es hija de la cámara, no la añadimos al owned
-    // porque se limpiará cuando se limpie la cámara.
+    // cameraLight se conserva como hija de la cámara y se retira explícitamente en dispose().
   }
 
   private publishDebug() {
