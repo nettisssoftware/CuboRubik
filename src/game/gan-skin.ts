@@ -205,7 +205,7 @@ function extrudeSticker(loop: Pt[]): ExtrudeGeometry {
     bevelSegments: 2,
     curveSegments: 4,
   });
-  geo.translate(0, 0, -0.04);
+  geo.translate(0, 0, -0.03);
   return geo;
 }
 
