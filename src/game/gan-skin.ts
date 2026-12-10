@@ -30,7 +30,7 @@ const CORNER_RADIUS = 0.04; // Radio uniforme de las esquinas
 
 // El límite se deriva de la tapa posterior nominal de ExtrudeGeometry:
 // z = -DEPTH - bevelThickness. No modifica ni desplaza el núcleo.
-const BEVEL_THICKNESS = 0.06;
+const BEVEL_THICKNESS = 0.04;
 const BACK_CAP_Z = -DEPTH - BEVEL_THICKNESS;
 const SHELL_TOLERANCE = 0.0005;
 const CIRCLE_SEGMENTS = 256;
@@ -205,7 +205,7 @@ function extrudeSticker(loop: Pt[]): ExtrudeGeometry {
     bevelSegments: 2,
     curveSegments: 4,
   });
-  geo.translate(0, 0, -0.06);
+  geo.translate(0, 0, -0.04);
   return geo;
 }
 
