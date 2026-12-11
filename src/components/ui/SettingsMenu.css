@@ -25,6 +25,7 @@
 .settings-overlay {
   position: fixed;
   inset: 0;
+  pointer-events: auto;
   background: rgba(0, 0, 0, 0.4);
   backdrop-filter: blur(4px);
   z-index: 999;
