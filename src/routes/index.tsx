@@ -16,7 +16,6 @@ function Home() {
   const [hint, setHint] = useState(true);
   const [Stage, setStage] = useState<StageComponent | null>(null);
   const api = useRef<CubeApi | null>(null);
-  const pendingReplay = useRef(false);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
   const clockRef = useRef<ClockRuntime>({
@@ -129,9 +128,12 @@ function Home() {
   };
 
   const handleMix = () => {
-    if (phaseRef.current !== "won") return;
-    if (api.current) api.current.replay();
-    else pendingReplay.current = true;
+    if (!api.current) return;
+    if (phaseRef.current === "ready") {
+      api.current.start();
+    } else if (phaseRef.current === "won") {
+      api.current.replay();
+    }
   };
 
   const inspectionSeconds = Math.max(0, Math.ceil(clock.remainingMs / 1000));
@@ -158,12 +160,7 @@ function Home() {
             next.setSfxEnabled(settings.sfxEnabled);
             next.setReducedMotion(settings.reducedMotion);
             next.setHaptics(settings.hapticsEnabled);
-            if (pendingReplay.current) {
-              pendingReplay.current = false;
-              next.replay();
-            } else if (phaseRef.current === "ready") {
-              next.start();
-            }
+            // La mezcla solo comienza mediante la acción explícita del usuario.
           }}
         /> : null}
       </div>
@@ -196,6 +193,7 @@ function Home() {
           {phase === "playing" ? <p className="status">{hint
             ? "Desliza una pieza para girarla. Arrastra el vacío para mover la cámara. Desplaza la vista con dos dedos."
             : "Arma las seis caras"}</p> : null}
+          {phase === "ready" ? <button className="mix-button" type="button" onClick={handleMix}>Comenzar mezcla</button> : null}
           {phase === "won" ? <><p className="prompt" style={{ color: "var(--color-primary)", fontWeight: 600 }}>¡Cubo resuelto!</p>
             <button className="mix-button" type="button" onClick={handleMix}>Volver a jugar</button></> : null}
         </div>
