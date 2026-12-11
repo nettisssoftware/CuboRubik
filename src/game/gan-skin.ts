@@ -2,12 +2,9 @@ import {
   BufferGeometry,
   Euler,
   ExtrudeGeometry,
-  Float32BufferAttribute,
   Quaternion,
   Shape,
-  ShapeUtils,
   SphereGeometry,
-  Vector2,
   Vector3,
 } from "three";
 import type { Axis, Vec3 } from "./cube-math";
@@ -31,13 +28,8 @@ const CORNER_RADIUS = 0.04; // Radio uniforme de las esquinas
 // El límite se deriva de la tapa posterior nominal de ExtrudeGeometry:
 // z = -DEPTH - bevelThickness. No modifica ni desplaza el núcleo.
 const BEVEL_THICKNESS = 0.04;
-const BACK_CAP_Z = -DEPTH - BEVEL_THICKNESS;
-const SHELL_TOLERANCE = 0.0005;
-const CIRCLE_SEGMENTS = 256;
-const MAX_SUBDIVISION_DEPTH = 7;
 
 type Pt = [number, number];
-type Triangle = [Vector3, Vector3, Vector3];
 
 export function createGanGeometries(): GanGeos {
   // Se conservan las siluetas GAN originales; la cavidad se sustrae del
