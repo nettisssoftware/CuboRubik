@@ -7,6 +7,7 @@ import type { GameSettings } from "@/components/ui/useSettings";
 type Props = {
   onPhase: (phase: Phase) => void;
   onFirstMove: () => void;
+  onValidStartMove: () => void;
   onApi: (api: CubeApi) => void;
   settings: GameSettings;
   onSaveState: (state: any) => void;
@@ -26,6 +27,7 @@ function Scene(props: Props) {
       hooks: {
         onPhase: (phase) => propsRef.current.onPhase(phase),
         onFirstMove: () => propsRef.current.onFirstMove(),
+        onValidStartMove: () => propsRef.current.onValidStartMove(),
       },
     });
     engineRef.current = engine;

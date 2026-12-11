@@ -53,6 +53,7 @@ export type CubeApi = {
 type Hooks = {
   onPhase: (phase: Phase) => void;
   onFirstMove: () => void;
+  onValidStartMove: () => void;
 };
 
 type Piece = Cubie & { mesh: Group };
@@ -189,6 +190,7 @@ export class CubeEngine {
 
   private retries = 0;
   private announcedMove = false;
+  private announcedValidMove = false;
 
   private theta = 0.62;
   private sens = 0.0052;
@@ -202,7 +204,6 @@ export class CubeEngine {
   private vTheta = 0;
   private vPhi = 0;
 
-  private lookY = 0;
   private time = 0;
 
   private pointers = new Map<number, { x: number; y: number; travel: number }>();
@@ -663,6 +664,7 @@ export class CubeEngine {
 
   private beginScramble() {
     this.cancelSlice(true);
+    this.announcedValidMove = false;
 
     this.queue = [];
     this.anim = null;
@@ -721,7 +723,7 @@ export class CubeEngine {
     const user = this.pumpUser && this.phase === "playing";
     const dur = this.phase === "scrambling" ? SCRAMBLE_MS : TURN_MS;
 
-    this.anim = {
+    const anim: Anim = {
       axis: move.axis,
       layer: move.layer,
       from: 0,
@@ -733,6 +735,8 @@ export class CubeEngine {
       user,
       sound: this.pumpSound,
     };
+    this.anim = anim;
+    this.announceValidStartMove(anim);
 
     return true;
   }
@@ -814,6 +818,18 @@ export class CubeEngine {
     if (this.onStateChange) this.onStateChange();
   }
 
+  private announceValidStartMove(anim: Anim) {
+    if (
+      this.announcedValidMove ||
+      !anim.user ||
+      anim.layer === null ||
+      Math.abs(anim.quarters) !== 1
+    ) return;
+
+    this.announcedValidMove = true;
+    this.hooks.onValidStartMove();
+  }
+
   private beginSlice(axis: Axis, layer: Layer) {
     this.slice = {
       axis,
@@ -880,7 +896,7 @@ export class CubeEngine {
       return;
     }
 
-    this.anim = {
+    const anim: Anim = {
       axis: slice.axis,
       layer: slice.layer,
       from: slice.angle,
@@ -892,6 +908,8 @@ export class CubeEngine {
       user: true,
       sound: quarters !== 0,
     };
+    this.anim = anim;
+    this.announceValidStartMove(anim);
   }
 
   private cancelSlice(instant: boolean) {
@@ -1080,10 +1098,6 @@ export class CubeEngine {
       this.vPhi *= damp;
     }
 
-    const desiredLook = this.phase === "won" ? -1.15 : 0;
-
-    this.lookY += (desiredLook - this.lookY) * (1 - Math.exp(-4 * dt));
-
     this.radius += (this.targetRadius - this.radius) * (1 - Math.exp(-7 * dt));
 
     const sinPhi = Math.sin(this.phi);
@@ -1099,7 +1113,7 @@ export class CubeEngine {
       Math.sin(this.phi),
       -Math.cos(this.phi) * Math.cos(this.theta),
     );
-    this.camera.lookAt(0, this.lookY, 0);
+    this.camera.lookAt(0, 0, 0);
   }
 
   private capture(axis: Axis, layer: Layer | null): Basis[] {
@@ -1383,9 +1397,6 @@ export class CubeEngine {
     this.syncAll();
     this.hooks.onPhase(this.phase);
 
-    if (this.phase === "won") {
-      this.lookY = -1.15;
-    }
   }
 
   public initSettings(settings: {
