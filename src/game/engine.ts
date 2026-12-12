@@ -34,7 +34,7 @@ import {
   type MoveHistoryEntry,
   type Vec3,
 } from "./cube-math";
-import { createGanGeometries, ganRoll } from "./gan-skin";
+import { createGanGeometries, ganRoll } from "./gan-skin-experiment";
 import { createNucleoCore } from "./nucleo-cube";
 import { FACE_HEX_GLOW } from "./palette";
 
