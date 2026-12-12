@@ -165,7 +165,7 @@
 .prompt {
   margin: 0;
   font-family: var(--font-base);
-  font-size: clamp(1.28rem, 4.8vw, 2.05rem);
+  font-size: clamp(1rem, 4.8vw, 2.05rem);
   line-height: 1.28;
   letter-spacing: 0.01em;
   text-wrap: balance;
@@ -199,7 +199,6 @@
   margin-top: 1rem;
   padding: 0.72rem 1.8rem;
   border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 16px;
   background: #fe2c55;
   color: #ffffff;
   font: 400 0.98rem/1 var(--font-sans);
@@ -269,7 +268,7 @@
   transform: translateX(-50%);
   color: #27d66b;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: clamp(1.35rem, 5vw, 1.8rem);
+  font-size: clamp(2rem, 5vw, 1.8rem);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.055em;

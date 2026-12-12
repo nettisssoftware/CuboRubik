@@ -167,8 +167,8 @@ function Home() {
       <div className="vignette" />
       <header className="app-header">
         <div className="app-brand">
-          <img className="app-brand-logo" src="/zun-logo.png" alt="" />
-          <span className="app-brand-name">尊 ZŪN CUBE</span>
+          <img className="app-brand-logo" src="/zun-logo.png" alt="ZUN CUBE" />
+          <span className="app-brand-name">ZŪN CUBE</span>
         </div>
         <SettingsMenu
           settings={settings}
