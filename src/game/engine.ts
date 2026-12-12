@@ -173,6 +173,7 @@ export class CubeEngine {
   private readonly tmpC = new Vector3();
   private readonly tmpN = new Vector3();
   private readonly tmpQ = new Quaternion();
+  private readonly tmpQ2 = new Quaternion();
   private readonly screen = new Vector2();
   public onStateChange: (() => void) | null = null;
 
@@ -192,14 +193,11 @@ export class CubeEngine {
   private announcedMove = false;
   private announcedValidMove = false;
 
-  private theta = 0.62;
+  private readonly theta = 0.62;
   private sens = 0.0052;
   private moveSens = 1;
-  private phi = 1.02;
-
-  private radius = 12;
-  private targetRadius = 12;
-  private fitDist = 12;
+  private readonly phi = 1.02;
+  private cameraInitialized = false;
 
   private vTheta = 0;
   private vPhi = 0;
@@ -229,8 +227,6 @@ export class CubeEngine {
   private pinch: {
     midX: number;
     midY: number;
-    theta: number;
-    phi: number;
   } | null = null;
 
   private reduced: boolean;
@@ -306,7 +302,7 @@ export class CubeEngine {
   }
 
   setViewport(w: number, h: number) {
-    if (w < 2 || h < 2) return;
+    if (this.cameraInitialized || w < 2 || h < 2) return;
 
     const fov = (this.camera.fov * Math.PI) / 180;
     const aspect = w / h;
@@ -318,16 +314,30 @@ export class CubeEngine {
 
     const distV = bound / (tanV * fill);
     const distH = bound / (tanH * fill);
+    const radius = Math.max(distV, distH);
+    const sinPhi = Math.sin(this.phi);
 
-    this.fitDist = Math.max(distV, distH);
-    this.targetRadius = this.fitDist;
+    this.camera.position.set(
+      radius * sinPhi * Math.sin(this.theta),
+      radius * Math.cos(this.phi),
+      radius * sinPhi * Math.cos(this.theta),
+    );
+
+    this.camera.up.set(
+      -Math.cos(this.phi) * Math.sin(this.theta),
+      Math.sin(this.phi),
+      -Math.cos(this.phi) * Math.cos(this.theta),
+    );
+    this.camera.lookAt(0, 0, 0);
+    this.camera.updateMatrixWorld(true);
+    this.cameraInitialized = true;
   }
 
   tick(dt: number) {
     const d = Math.min(dt, 0.05);
 
     this.time += d;
-    this.updateCamera(d);
+    this.updateCubeOrbit(d);
     this.updateMotion(d);
 
     const bob = this.phase === "ready" && !this.reduced ? Math.sin(this.time * 1.15) * 0.07 : 0;
@@ -458,32 +468,25 @@ export class CubeEngine {
     this.vTheta = 0;
     this.vPhi = 0;
     if (this.pointers.size >= 2) {
+      const touchesCube = [...this.pointers.values()].some(
+        (point) => this.pick(point.x, point.y) !== null,
+      );
       this.cancelSlice(false);
-      this.mode = "pinch";
-      this.capturePinch();
+      this.mode = touchesCube ? "none" : "pinch";
+      this.orbiting = !touchesCube;
+      if (touchesCube) this.pinch = null;
+      else this.capturePinch();
       return;
     }
 
     this.downX = e.clientX;
     this.downY = e.clientY;
     this.downAt = performance.now();
-    const hit = e.button === 0 ? this.pick(e.clientX, e.clientY) : null;
+    const hit = this.pick(e.clientX, e.clientY);
 
     if (e.button === 2 || e.button === 1) {
-      this.mode = "orbit";
-      this.orbiting = true;
-      return;
-    }
-
-    if (this.phase !== "playing") {
-      this.mode = "orbit";
-      this.orbiting = true;
-      return;
-    }
-
-    if (this.anim !== null || this.queue.length > 0 || this.slice !== null) {
-      this.mode = "orbit";
-      this.orbiting = true;
+      this.mode = hit ? "none" : "orbit";
+      this.orbiting = !hit;
       return;
     }
 
@@ -493,8 +496,27 @@ export class CubeEngine {
       return;
     }
 
+    if (!hit.piece) {
+      this.mode = "none";
+      this.orbiting = false;
+      return;
+    }
+
+    if (
+      this.phase !== "playing" ||
+      this.anim !== null ||
+      this.queue.length > 0 ||
+      this.slice !== null
+    ) {
+      this.mode = "none";
+      this.orbiting = false;
+      return;
+    }
+
     this.pendingPiece = hit.piece;
+    this.cubeRoot.updateMatrixWorld(true);
     this.grab.copy(hit.point);
+    this.cubeRoot.worldToLocal(this.grab);
     this.mode = "pending";
   }
 
@@ -993,7 +1015,10 @@ export class CubeEngine {
   }
 
   private hitNormalFromGrab(piece: Piece): Vector3 {
-    piece.mesh.worldToLocal(this.tmpN.copy(this.grab));
+    this.cubeRoot.updateMatrixWorld(true);
+    this.tmpN.copy(this.grab);
+    this.cubeRoot.localToWorld(this.tmpN);
+    piece.mesh.worldToLocal(this.tmpN);
 
     const ax = Math.abs(this.tmpN.x);
     const ay = Math.abs(this.tmpN.y);
@@ -1007,7 +1032,9 @@ export class CubeEngine {
       this.tmpA.set(0, 0, Math.sign(this.tmpN.z) || 1);
     }
 
-    return this.tmpA.transformDirection(piece.mesh.matrixWorld);
+    this.tmpA.transformDirection(piece.mesh.matrixWorld);
+    this.cubeRoot.getWorldQuaternion(this.tmpQ).invert();
+    return this.tmpA.applyQuaternion(this.tmpQ);
   }
 
   private rotatedGrab(axis: Axis, angle: number): Vector3 {
@@ -1017,9 +1044,14 @@ export class CubeEngine {
   }
 
   private worldDirToScreen(point: Vector3, dir: Vector3) {
-    this.tmpA.copy(point).project(this.camera);
+    this.cubeRoot.updateMatrixWorld(true);
+    this.tmpA.copy(point);
+    this.cubeRoot.localToWorld(this.tmpA);
+    this.tmpA.project(this.camera);
 
-    this.tmpN.copy(point).addScaledVector(dir, 0.25).project(this.camera);
+    this.tmpN.copy(point).addScaledVector(dir, 0.25);
+    this.cubeRoot.localToWorld(this.tmpN);
+    this.tmpN.project(this.camera);
 
     const w = this.dom.clientWidth || 1;
     const h = this.dom.clientHeight || 1;
@@ -1037,16 +1069,44 @@ export class CubeEngine {
     const dt = Math.max(0.008, (now - this.downAt) / 1000);
 
     this.downAt = now;
+    this.rotateCubeBy(dx, dy);
 
-    const sens = this.sens;
-
-    this.theta -= dx * sens;
-    this.phi -= dy * sens;
-
-    this.vTheta = clamp((-dx * sens) / dt, -2.2, 2.2);
-    this.vPhi = clamp((-dy * sens) / dt, -2.2, 2.2);
-
+    this.vTheta = clamp((dx * this.sens) / dt, -2.2, 2.2);
+    this.vPhi = clamp((dy * this.sens) / dt, -2.2, 2.2);
     this.orbiting = true;
+  }
+
+  private rotateCubeBy(dx: number, dy: number) {
+    this.rotateCubeByAngles(dx * this.sens, dy * this.sens);
+  }
+
+  private rotateCubeByAngles(horizontalAngle: number, verticalAngle: number) {
+    this.camera.getWorldDirection(this.tmpA);
+    this.tmpC.set(0, 1, 0).applyQuaternion(this.camera.quaternion).normalize();
+    this.tmpB.crossVectors(this.tmpA, this.tmpC).normalize();
+
+    this.tmpQ.setFromAxisAngle(this.tmpC, horizontalAngle);
+    this.tmpQ2.setFromAxisAngle(this.tmpB, verticalAngle);
+
+    this.cubeRoot.quaternion.premultiply(this.tmpQ);
+    this.cubeRoot.quaternion.premultiply(this.tmpQ2);
+    this.cubeRoot.quaternion.normalize();
+  }
+
+  private updateCubeOrbit(dt: number) {
+    if (this.orbiting) return;
+
+    if (Math.abs(this.vTheta) < 0.0001 && Math.abs(this.vPhi) < 0.0001) {
+      this.vTheta = 0;
+      this.vPhi = 0;
+      return;
+    }
+
+    this.rotateCubeByAngles(this.vTheta * dt, this.vPhi * dt);
+
+    const damp = Math.exp(-3.4 * dt);
+    this.vTheta *= damp;
+    this.vPhi *= damp;
   }
 
   private capturePinch() {
@@ -1059,8 +1119,6 @@ export class CubeEngine {
     this.pinch = {
       midX: (a.x + b.x) / 2,
       midY: (a.y + b.y) / 2,
-      theta: this.theta,
-      phi: this.phi,
     };
   }
 
@@ -1079,42 +1137,16 @@ export class CubeEngine {
     const midX = (a.x + b.x) / 2;
     const midY = (a.y + b.y) / 2;
 
-    this.theta = pinch.theta - (midX - pinch.midX) * this.sens;
+    const dx = midX - pinch.midX;
+    const dy = midY - pinch.midY;
+    pinch.midX = midX;
+    pinch.midY = midY;
 
-    this.phi = pinch.phi - (midY - pinch.midY) * this.sens;
-
+    this.rotateCubeBy(dx, dy);
     this.orbiting = true;
   }
 
-  private updateCamera(dt: number) {
-    if (!this.orbiting) {
-      this.theta += this.vTheta * dt;
 
-      this.phi += this.vPhi * dt;
-
-      const damp = Math.exp(-3.4 * dt);
-
-      this.vTheta *= damp;
-      this.vPhi *= damp;
-    }
-
-    this.radius += (this.targetRadius - this.radius) * (1 - Math.exp(-7 * dt));
-
-    const sinPhi = Math.sin(this.phi);
-
-    this.camera.position.set(
-      this.radius * sinPhi * Math.sin(this.theta),
-      this.radius * Math.cos(this.phi),
-      this.radius * sinPhi * Math.cos(this.theta),
-    );
-
-    this.camera.up.set(
-      -Math.cos(this.phi) * Math.sin(this.theta),
-      Math.sin(this.phi),
-      -Math.cos(this.phi) * Math.cos(this.theta),
-    );
-    this.camera.lookAt(0, 0, 0);
-  }
 
   private capture(axis: Axis, layer: Layer | null): Basis[] {
     const list: Basis[] = [];
@@ -1156,7 +1188,10 @@ export class CubeEngine {
 
   }
 
-  private pick(clientX: number, clientY: number): { piece: Piece; point: Vector3 } | null {
+  private pick(
+    clientX: number,
+    clientY: number,
+  ): { piece: Piece | null; point: Vector3 } | null {
     const rect = this.dom.getBoundingClientRect();
 
     this.ndc.set(
@@ -1169,19 +1204,13 @@ export class CubeEngine {
     this.cubeRoot.updateMatrixWorld(true);
 
     const hits = this.raycaster.intersectObjects(this.cubeRoot.children, true);
+    const hit = hits[0];
+    if (!hit) return null;
 
-    for (const hit of hits) {
-      const piece = pieceFromHit(hit, this.pieces);
-
-      if (piece) {
-        return {
-          piece,
-          point: hit.point.clone(),
-        };
-      }
-    }
-
-    return null;
+    return {
+      piece: pieceFromHit(hit, this.pieces),
+      point: hit.point.clone(),
+    };
   }
 
   private buildPieces(): Piece[] {
