@@ -75,7 +75,9 @@ Toda versión derivada debe reconocer el origen del proyecto y no puede presenta
 
 Los derechos sobre cada contribución siguen perteneciendo a su autor. La incorporación de contribuciones se rige por el [Acuerdo de licencia de contribución](CONTRIBUTOR_LICENSE_AGREEMENT.md) y las condiciones explicadas en [COPYRIGHT.md](COPYRIGHT.md).
 
-El cambio de Apache License 2.0 a AGPL-3.0-only se aplica a la versión actual desde este cambio. Las versiones y copias distribuidas anteriormente bajo Apache 2.0 conservan los permisos concedidos bajo esa licencia; el cambio no es retroactivo. Consulta [LICENSE-APACHE-2.0](LICENSE-APACHE-2.0).\n\nLa licencia no concede derechos sobre marcas, nombres comerciales, logotipos o identidad visual de NetTiss Software o ZŪN CUBE.
+El cambio de Apache License 2.0 a AGPL-3.0-only se aplica a la versión actual desde este cambio. Las versiones y copias distribuidas anteriormente bajo Apache 2.0 conservan los permisos concedidos bajo esa licencia; el cambio no es retroactivo. Consulta [LICENSE-APACHE-2.0](LICENSE-APACHE-2.0).
+
+La licencia no concede derechos sobre marcas, nombres comerciales, logotipos o identidad visual de NetTiss Software o ZŪN CUBE.
 
 ## Colaboración responsable
 
