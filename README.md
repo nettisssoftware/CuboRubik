@@ -43,7 +43,7 @@ Las dependencias y versiones exactas están declaradas en `package.json` y `pack
 ```bash
 git clone https://github.com/nettisssoftware/CuboRubik.git
 cd CuboRubik
-npm ci
+npm install
 npm run dev
 ```
 
