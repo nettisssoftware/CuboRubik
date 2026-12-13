@@ -75,7 +75,7 @@ Every derivative version must acknowledge the project's origin and must not fals
 
 Rights in each contribution remain with its author. Contributions are governed by the [Contributor License Agreement](CONTRIBUTOR_LICENSE_AGREEMENT.md) and the terms explained in [COPYRIGHT.md](COPYRIGHT.md).
 
-The license does not grant rights to NetTiss Software's or ZŪN CUBE's trademarks, trade names, logos or visual identity.
+The change from Apache License 2.0 to AGPL-3.0-only applies to the current version from this change onward. Earlier versions and copies distributed under Apache 2.0 retain the permissions granted under that license; this change is not retroactive. See [LICENSE-APACHE-2.0](LICENSE-APACHE-2.0).\n\nThe license does not grant rights to NetTiss Software's or ZŪN CUBE's trademarks, trade names, logos or visual identity.
 
 ## Responsible collaboration
 
