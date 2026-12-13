@@ -13,6 +13,7 @@ export type EscenarioBuild = {
 
 /**
  * Set de estudio abierto: piso blanco y tres paredes azules.
+ * La cámara permanece delante del set; el encuadre oculta la abertura frontal.
  * No crea luces, techo ni pared frontal. La iluminación procede del engine.
  */
 export function createEscenario(): EscenarioBuild {
@@ -22,13 +23,18 @@ export function createEscenario(): EscenarioBuild {
   const geometries: BoxGeometry[] = [];
   const materials: MeshStandardMaterial[] = [];
 
-  const floorY = -1.78;
+  const floorY = -1.68;
   const floorThickness = 0.2;
   const floorTop = floorY + floorThickness / 2;
   const wallHeight = 32;
   const wallThickness = 0.2;
-  const roomWidth = 56;
-  const roomDepth = 60;
+
+  // El piso alcanza la zona de cámara; las paredes terminan antes de ella.
+  const roomWidth = 36;
+  const floorDepth = 60;
+  const wallDepth = 40;
+  const wallCenterZ = -4;
+  const backWallZ = wallCenterZ - wallDepth / 2;
   const wallY = floorTop + wallHeight / 2;
 
   const floorMaterial = new MeshStandardMaterial({
@@ -44,7 +50,7 @@ export function createEscenario(): EscenarioBuild {
 
   materials.push(floorMaterial, wallMaterial);
 
-  const floorGeometry = new BoxGeometry(roomWidth, floorThickness, roomDepth);
+  const floorGeometry = new BoxGeometry(roomWidth, floorThickness, floorDepth);
   geometries.push(floorGeometry);
 
   const floor = new Mesh(floorGeometry, floorMaterial);
@@ -53,18 +59,18 @@ export function createEscenario(): EscenarioBuild {
   floor.receiveShadow = true;
   group.add(floor);
 
-  const sideGeometry = new BoxGeometry(wallThickness, wallHeight, roomDepth);
+  const sideGeometry = new BoxGeometry(wallThickness, wallHeight, wallDepth);
   geometries.push(sideGeometry);
 
   const leftWall = new Mesh(sideGeometry, wallMaterial);
   leftWall.name = "escenario-pared-izquierda";
-  leftWall.position.set(-roomWidth / 2, wallY, 0);
+  leftWall.position.set(-roomWidth / 2, wallY, wallCenterZ);
   leftWall.receiveShadow = true;
   group.add(leftWall);
 
   const rightWall = new Mesh(sideGeometry, wallMaterial);
   rightWall.name = "escenario-pared-derecha";
-  rightWall.position.set(roomWidth / 2, wallY, 0);
+  rightWall.position.set(roomWidth / 2, wallY, wallCenterZ);
   rightWall.receiveShadow = true;
   group.add(rightWall);
 
@@ -73,7 +79,7 @@ export function createEscenario(): EscenarioBuild {
 
   const backWall = new Mesh(backGeometry, wallMaterial);
   backWall.name = "escenario-pared-trasera";
-  backWall.position.set(0, wallY, -roomDepth / 2);
+  backWall.position.set(0, wallY, backWallZ);
   backWall.receiveShadow = true;
   group.add(backWall);
 
