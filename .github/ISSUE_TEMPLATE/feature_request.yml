@@ -1,0 +1,26 @@
+name: Propuesta de mejora / Feature request
+description: Propón una mejora o función para ZŪN CUBE.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Necesidad o problema
+      description: ¿Qué necesidad concreta resolvería?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Propuesta
+      description: Describe el comportamiento esperado.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas y consideraciones
+      description: Opcional. Incluye impacto técnico, accesibilidad o compatibilidad.
+    validations:
+      required: false
