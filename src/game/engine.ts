@@ -1231,7 +1231,7 @@ export class CubeEngine {
     this.cubeRoot.add(nucleo.group);
 
     const plastic = new MeshPhysicalMaterial({
-      color: "#58595B",
+      color: "#ffffff",
       roughness: 0.24,
       metalness: 0.12,
       clearcoat: 0.9,
@@ -1248,7 +1248,7 @@ export class CubeEngine {
         metalness: 0.04,
         ior: 1.5,
         clearcoat: 0.90,
-        clearcoatRoughness: 0.06,
+        clearcoatRoughness: 0.03,
         envMapIntensity: 0.84,
       });
       stickerMats.set(id, mat);
@@ -1276,12 +1276,12 @@ export class CubeEngine {
           mat = new MeshPhysicalMaterial({
             color: "#ffffff",
             map: this.logoTexture,
-            roughness: 0.32,
-            metalness: 0.0,
-            ior: 1.48,
-            clearcoat: 0.55,
-            clearcoatRoughness: 0.18,
-            envMapIntensity: 0.85,
+            roughness: 0.00,
+            metalness: 0.04,
+            ior: 1.5,
+            clearcoat: 0.90,
+            clearcoatRoughness: 0.03,
+            envMapIntensity: 0.84,
           });
 
           // Registrar el material para su gestión.

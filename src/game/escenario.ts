@@ -50,17 +50,17 @@ function createMarbleTileTexture(): CanvasTexture {
 
       for (let vein = 0; vein < 3; vein++) {
         const seed = row * 17 + col * 31 + vein * 13;
-        const startX = x + ((seed * 37) % 100) / 100 * tileSize;
-        const startY = y + ((seed * 53) % 100) / 100 * tileSize;
+        const startX = x + (((seed * 37) % 100) / 100) * tileSize;
+        const startY = y + (((seed * 53) % 100) / 100) * tileSize;
         ctx.beginPath();
         ctx.moveTo(startX, startY);
         ctx.bezierCurveTo(
-          x + ((seed * 19 + 70) % 100) / 100 * tileSize,
-          y + ((seed * 29 + 20) % 100) / 100 * tileSize,
-          x + ((seed * 43 + 35) % 100) / 100 * tileSize,
-          y + ((seed * 11 + 80) % 100) / 100 * tileSize,
-          x + ((seed * 61 + 10) % 100) / 100 * tileSize,
-          y + ((seed * 23 + 45) % 100) / 100 * tileSize,
+          x + (((seed * 19 + 70) % 100) / 100) * tileSize,
+          y + (((seed * 29 + 20) % 100) / 100) * tileSize,
+          x + (((seed * 43 + 35) % 100) / 100) * tileSize,
+          y + (((seed * 11 + 80) % 100) / 100) * tileSize,
+          x + (((seed * 61 + 10) % 100) / 100) * tileSize,
+          y + (((seed * 23 + 45) % 100) / 100) * tileSize,
         );
         ctx.strokeStyle = vein === 0 ? "rgba(125, 132, 140, 0.22)" : "rgba(165, 170, 176, 0.16)";
         ctx.lineWidth = vein === 0 ? 2.2 : 1.2;
@@ -108,8 +108,12 @@ export function createEscenario(): EscenarioBuild {
   const floorMaterial = new MeshStandardMaterial({
     color: "#ffffff",
     map: marbleTexture,
-    roughness: 0.34,
-    metalness: 0,
+    roughness: 0.0,
+    metalness: 0.04,
+    ior: 1.5,
+    clearcoat: 0.9,
+    clearcoatRoughness: 0.03,
+    envMapIntensity: 0.84,
   });
   const groutMaterial = new MeshStandardMaterial({
     color: "#92969c",
@@ -117,7 +121,7 @@ export function createEscenario(): EscenarioBuild {
     metalness: 0,
   });
   const wallMaterial = new MeshStandardMaterial({
-    color: "#2B5F91",
+    color: "#ffffff",
     roughness: 0.84,
     metalness: 0,
     side: DoubleSide,

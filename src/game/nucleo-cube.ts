@@ -57,7 +57,7 @@ export function createNucleoCore(): NucleoBuild {
   group.userData.isNucleo = true;
 
   const coreMaterial = new MeshPhysicalMaterial({
-    color: "#ff0e0e",
+    color: "#f4f5de",
     roughness: 0.24,
     metalness: 0.12,
     clearcoat: 0.9,
