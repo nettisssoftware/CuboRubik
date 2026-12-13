@@ -51,7 +51,7 @@ La licencia AGPLv3 permite realizar modificaciones privadas. Las obligaciones de
 
 La licencia de software no concede permiso para utilizar marcas, logotipos, nombres comerciales, dominios o identidad visual de NetTiss Software o ZŪN CUBE, salvo el uso nominativo razonable necesario para describir el origen del proyecto.
 
-## English
+### Historial de licencia\n\nLas versiones anteriores a la adopción de AGPL-3.0-only se distribuyeron bajo Apache License 2.0. Los permisos concedidos para esas versiones no se revocan ni se cambian retroactivamente. La nueva licencia rige el material y las versiones publicadas bajo ella a partir de su adopción. Se conserva el texto de Apache 2.0 en [LICENSE-APACHE-2.0](LICENSE-APACHE-2.0) como referencia de esas versiones anteriores.\n\n## English
 
 ### Original project
 
