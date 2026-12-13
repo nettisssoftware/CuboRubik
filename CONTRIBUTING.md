@@ -39,7 +39,7 @@ No envíes Pull Requests que mezclen cambios no relacionados. No reescribas ni f
 ### 4. Comprobaciones locales
 
 ```bash
-npm ci
+npm install
 npm run typecheck
 npm run lint
 npm test
@@ -104,7 +104,7 @@ Do not combine unrelated changes in one Pull Request. Do not rewrite or force-pu
 ### 4. Local checks
 
 ```bash
-npm ci
+npm install
 npm run typecheck
 npm run lint
 npm test
