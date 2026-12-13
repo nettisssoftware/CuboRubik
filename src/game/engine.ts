@@ -37,6 +37,7 @@ import {
 import { createGanGeometries, ganRoll } from "./gan-skin";
 import { createNucleoCore } from "./nucleo-cube";
 import { FACE_HEX_GLOW } from "./palette";
+import { createEscenario } from "./escenario";
 
 export type Phase = "ready" | "scrambling" | "playing" | "won";
 
@@ -292,6 +293,13 @@ export class CubeEngine {
     img.src = "/zun-logo.png";
 
     this.pieces = this.buildPieces();
+
+    const escenario = createEscenario();
+    opts.scene.add(escenario.group);
+    this.owned.push(escenario.group);
+    this.geos.push(...escenario.geometries);
+    this.mats.push(...escenario.materials);
+
     this.buildLights(opts.scene);
     opts.scene.add(this.cubeRoot);
     this.owned.push(this.cubeRoot);
