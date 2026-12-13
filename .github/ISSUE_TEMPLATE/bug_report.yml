@@ -1,0 +1,37 @@
+name: Reporte de error / Bug report
+description: Informa un comportamiento incorrecto de ZŪN CUBE.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe el problema con claridad. No publiques credenciales, tokens ni datos personales.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Descripción
+      description: ¿Qué ocurre y qué esperabas que ocurriera?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Pasos para reproducir
+      placeholder: "1. Abrir... 2. Seleccionar... 3. Observar..."
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Navegador y dispositivo
+      placeholder: "Chrome / Android / Windows..."
+    validations:
+      required: false
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidencia
+      description: Capturas, mensajes de consola o registros sin información sensible.
+    validations:
+      required: false
