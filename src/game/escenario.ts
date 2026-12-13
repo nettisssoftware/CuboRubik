@@ -110,9 +110,6 @@ export function createEscenario(): EscenarioBuild {
     map: marbleTexture,
     roughness: 0.0,
     metalness: 0.04,
-    ior: 1.5,
-    clearcoat: 0.9,
-    clearcoatRoughness: 0.03,
     envMapIntensity: 0.84,
   });
   const groutMaterial = new MeshStandardMaterial({
