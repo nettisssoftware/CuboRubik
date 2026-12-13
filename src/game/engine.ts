@@ -194,7 +194,7 @@ export class CubeEngine {
   private announcedMove = false;
   private announcedValidMove = false;
 
-  private readonly theta = 0.62;
+  private readonly theta = 0;
   private sens = 0.0052;
   private moveSens = 1;
   private readonly phi = 1.02;
