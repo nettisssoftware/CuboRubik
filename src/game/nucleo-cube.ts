@@ -72,6 +72,7 @@ export function createNucleoCore(): NucleoBuild {
   const sphere = new Mesh(sphereGeometry, coreMaterial);
   sphere.name = "nucleo-esfera";
   sphere.renderOrder = 2;
+  sphere.castShadow = true;
   group.add(sphere);
 
   // El GAN 16 observado utiliza una esfera continua, sin brazos hacia centros.

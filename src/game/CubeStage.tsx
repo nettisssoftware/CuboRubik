@@ -1,6 +1,6 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
-import { NoToneMapping, type PerspectiveCamera as ThreeCamera } from "three";
+import { NoToneMapping, PCFSoftShadowMap, type PerspectiveCamera as ThreeCamera } from "three";
 import { CubeEngine, type CubeApi, type Phase } from "./engine";
 import type { GameSettings } from "@/components/ui/useSettings";
 
@@ -119,6 +119,9 @@ export function CubeStage(props: Props) {
         powerPreference: "high-performance",
       }}
       onCreated={({ gl }) => {
+        gl.shadowMap.enabled = true;
+        gl.shadowMap.type = PCFSoftShadowMap;
+        gl.shadowMap.autoUpdate = true;
         gl.transmissionResolutionScale = 0.5;
         gl.setClearColor(0x000000, 0);
       }}

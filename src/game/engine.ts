@@ -298,7 +298,7 @@ export class CubeEngine {
     opts.scene.add(escenario.group);
     this.owned.push(escenario.group);
     this.geos.push(...escenario.geometries);
-    this.mats.push(...escenario.materials);
+    this.mats.push(...escenario.materials, ...escenario.textures);
 
     this.buildLights(opts.scene);
     opts.scene.add(this.cubeRoot);
@@ -1332,6 +1332,10 @@ export class CubeEngine {
         }
       }
 
+      mesh.traverse((object) => {
+        if (object instanceof Mesh) object.castShadow = true;
+      });
+
       this.cubeRoot.add(mesh);
       return { ...data, mesh };
     });
@@ -1381,11 +1385,23 @@ export class CubeEngine {
     rim.position.set(-2, 4, -8);
 
     const shadowLight = new DirectionalLight("#ffffff", 0.38);
-    shadowLight.position.set(5, 10, 7);
+    shadowLight.position.set(5, 35, 7);
+    shadowLight.target.position.set(0, 17, 0);
     shadowLight.castShadow = true;
-    shadowLight.shadow.mapSize.width = 1024;
-    shadowLight.shadow.mapSize.height = 1024;
-    shadowLight.shadow.bias = -0.001;
+    shadowLight.shadow.mapSize.width = 2048;
+    shadowLight.shadow.mapSize.height = 2048;
+    shadowLight.shadow.camera.left = -26;
+    shadowLight.shadow.camera.right = 26;
+    shadowLight.shadow.camera.top = 26;
+    shadowLight.shadow.camera.bottom = -26;
+    shadowLight.shadow.camera.near = 0.1;
+    shadowLight.shadow.camera.far = 80;
+    shadowLight.shadow.camera.updateProjectionMatrix();
+    shadowLight.shadow.bias = -0.0005;
+    shadowLight.shadow.normalBias = 0.02;
+
+    scene.add(shadowLight.target);
+    this.owned.push(shadowLight.target);
 
     for (const obj of [hemi, amb, fill, rim, shadowLight]) {
       scene.add(obj);
