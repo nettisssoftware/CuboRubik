@@ -22,8 +22,8 @@ export type GanGeos = {
 const SIZE = 0.94; // Silueta compartida por el cuerpo y el sticker
 const DEPTH = 0.65; // Profundidad del cuerpo negro
 const R = 0.20; // Radio de las esquinas redondeadas
-const SAG = 0.15; // Profundidad del "mordisco" cóncavo de las aristas
-const CORNER_RADIUS = 0.04; // Radio uniforme de las esquinas
+const SAG = 0.18; // Profundidad del "mordisco" cóncavo de las aristas
+const CORNER_RADIUS = 0.08; // Radio uniforme de las esquinas
 
 // El límite se deriva de la tapa posterior nominal de ExtrudeGeometry:
 // z = -DEPTH - bevelThickness. No modifica ni desplaza el núcleo.
@@ -197,7 +197,7 @@ function extrudeSticker(loop: Pt[]): ExtrudeGeometry {
     bevelSegments: 2,
     curveSegments: 4,
   });
-  geo.translate(0, 0, -0.03);
+  geo.translate(0, 0, -0.02);
   return geo;
 }
 
