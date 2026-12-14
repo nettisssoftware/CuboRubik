@@ -44,6 +44,7 @@ function Scene(props: Props) {
 
     propsRef.current.onApi({
       start: () => engine.start(),
+      setCameraControl: (control) => engine.setCameraControl(control),
       replay: () => engine.replay(),
       setSensitivity: (value) => engine.setSensitivity(value),
       setMoveSensitivity: (value) => engine.setMoveSensitivity(value),

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import type { CubeApi, Phase } from "@/game/CubeStage";
 import { SettingsMenu } from "@/components/ui/SettingsMenu";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Minus, Plus } from "lucide-react";
 import { useSettings } from "@/components/ui/useSettings";
 
 export const Route = createFileRoute("/")({ component: Home });
@@ -163,6 +164,54 @@ function Home() {
             // La mezcla solo comienza mediante la acción explícita del usuario.
           }}
         /> : null}
+      </div>
+      <div className="camera-controls" aria-label="Controles de cámara y zoom">
+        <div className="camera-zoom" aria-label="Zoom">
+          <button type="button" className="camera-control-btn " aria-label="Acercar" title="Acercar"
+            onPointerDown={event => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); api.current?.setCameraControl("zoom-in"); }}
+            onPointerUp={() => api.current?.setCameraControl(null)}
+            onPointerCancel={() => api.current?.setCameraControl(null)}
+            onLostPointerCapture={() => api.current?.setCameraControl(null)}>
+            <Plus aria-hidden="true" />
+          </button>
+          <button type="button" className="camera-control-btn " aria-label="Alejar" title="Alejar"
+            onPointerDown={event => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); api.current?.setCameraControl("zoom-out"); }}
+            onPointerUp={() => api.current?.setCameraControl(null)}
+            onPointerCancel={() => api.current?.setCameraControl(null)}
+            onLostPointerCapture={() => api.current?.setCameraControl(null)}>
+            <Minus aria-hidden="true" />
+          </button>
+        </div>
+        <div className="camera-pad" aria-label="Perspectiva de cámara">
+          <button type="button" className="camera-control-btn camera-up" aria-label="Mover perspectiva arriba" title="Mover perspectiva arriba"
+            onPointerDown={event => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); api.current?.setCameraControl("up"); }}
+            onPointerUp={() => api.current?.setCameraControl(null)}
+            onPointerCancel={() => api.current?.setCameraControl(null)}
+            onLostPointerCapture={() => api.current?.setCameraControl(null)}>
+            <ArrowUp aria-hidden="true" />
+          </button>
+          <button type="button" className="camera-control-btn camera-left" aria-label="Mover perspectiva a la izquierda" title="Mover perspectiva a la izquierda"
+            onPointerDown={event => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); api.current?.setCameraControl("left"); }}
+            onPointerUp={() => api.current?.setCameraControl(null)}
+            onPointerCancel={() => api.current?.setCameraControl(null)}
+            onLostPointerCapture={() => api.current?.setCameraControl(null)}>
+            <ArrowLeft aria-hidden="true" />
+          </button>
+          <button type="button" className="camera-control-btn camera-right" aria-label="Mover perspectiva a la derecha" title="Mover perspectiva a la derecha"
+            onPointerDown={event => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); api.current?.setCameraControl("right"); }}
+            onPointerUp={() => api.current?.setCameraControl(null)}
+            onPointerCancel={() => api.current?.setCameraControl(null)}
+            onLostPointerCapture={() => api.current?.setCameraControl(null)}>
+            <ArrowRight aria-hidden="true" />
+          </button>
+          <button type="button" className="camera-control-btn camera-down" aria-label="Mover perspectiva abajo" title="Mover perspectiva abajo"
+            onPointerDown={event => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); api.current?.setCameraControl("down"); }}
+            onPointerUp={() => api.current?.setCameraControl(null)}
+            onPointerCancel={() => api.current?.setCameraControl(null)}
+            onLostPointerCapture={() => api.current?.setCameraControl(null)}>
+            <ArrowDown aria-hidden="true" />
+          </button>
+        </div>
       </div>
       <div className="vignette" />
       <header className="app-header">

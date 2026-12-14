@@ -41,8 +41,11 @@ import { createEscenario } from "./escenario";
 
 export type Phase = "ready" | "scrambling" | "playing" | "won";
 
+export type CameraControl = "up" | "down" | "left" | "right" | "zoom-in" | "zoom-out";
+
 export type CubeApi = {
   start: () => void;
+  setCameraControl: (control: CameraControl | null) => void;
   replay: () => void;
   setSensitivity: (val: number) => void;
   setMoveSensitivity: (val: number) => void;
@@ -199,6 +202,7 @@ export class CubeEngine {
   private moveSens = 1;
   private readonly phi = 1.02;
   private cameraInitialized = false;
+  private cameraControl: CameraControl | null = null;
 
   private vTheta = 0;
   private vPhi = 0;
@@ -346,11 +350,48 @@ export class CubeEngine {
 
     this.time += d;
     this.updateCubeOrbit(d);
+    this.updateCameraControl(d);
     this.updateMotion(d);
 
     const bob = this.phase === "ready" && !this.reduced ? Math.sin(this.time * 1.15) * 0.07 : 0;
 
     this.cubeRoot.position.y += (bob - this.cubeRoot.position.y) * (1 - Math.exp(-4 * d));
+  }
+
+  setCameraControl(control: CameraControl | null) {
+    this.cameraControl = control;
+  }
+
+  private updateCameraControl(dt: number) {
+    const control = this.cameraControl;
+    if (!control || !this.cameraInitialized) return;
+
+    const position = this.camera.position.clone();
+    const speed = control.startsWith("zoom") ? 3.6 : 2.4;
+
+    if (control === "left") position.x -= speed * dt;
+    else if (control === "right") position.x += speed * dt;
+    else if (control === "up") position.y += speed * dt;
+    else if (control === "down") position.y -= speed * dt;
+    else {
+      const direction = position.clone().normalize();
+      const amount = (control === "zoom-in" ? -1 : 1) * speed * dt;
+      position.addScaledVector(direction, amount);
+    }
+
+    // Límites interiores: margen de seguridad respecto a paredes, piso y techo.
+    position.x = clamp(position.x, -48.5, 48.5);
+    position.y = clamp(position.y, -5.3, 92.0);
+    position.z = clamp(position.z, -48.5, 48.5);
+
+    // La cámara conserva una distancia mínima al volumen del cubo.
+    const minDistance = 5.25;
+    if (position.length() < minDistance) position.setLength(minDistance);
+
+    this.camera.position.copy(position);
+    this.camera.up.set(0, 1, 0);
+    this.camera.lookAt(0, 0, 0);
+    this.camera.updateMatrixWorld(true);
   }
 
   start() {
@@ -643,6 +684,7 @@ export class CubeEngine {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.cameraControl = null;
 
     if (this.logoImage) {
       this.logoImage.onload = null;
