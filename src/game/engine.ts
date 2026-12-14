@@ -381,7 +381,7 @@ export class CubeEngine {
 
     // Límites interiores: margen de seguridad respecto a paredes, piso y techo.
     position.x = clamp(position.x, -48.5, 48.5);
-    position.y = clamp(position.y, -5.3, 92.0);
+    position.y = clamp(position.y, -2.3, 92.0);
     position.z = clamp(position.z, -48.5, 48.5);
 
     // La cámara conserva una distancia mínima al volumen del cubo.
