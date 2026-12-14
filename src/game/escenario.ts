@@ -96,7 +96,7 @@ export function createEscenario(): EscenarioBuild {
   const floorY = -6.6;
   const floorThickness = 0.2;
   const floorTop = floorY + floorThickness / 2;
-  const roomSize = 48;
+  const roomSize = 100;
   const wallThickness = 0.2;
   const wallY = floorTop + roomSize / 2;
   const wallLimit = roomSize / 2;
