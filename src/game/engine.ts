@@ -1273,7 +1273,7 @@ export class CubeEngine {
     this.cubeRoot.add(nucleo.group);
 
     const plastic = new MeshPhysicalMaterial({
-      color: "#ffffff",
+      color: "#101010",
       roughness: 0.24,
       metalness: 0.12,
       clearcoat: 0.9,

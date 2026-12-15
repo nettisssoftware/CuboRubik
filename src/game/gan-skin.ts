@@ -23,7 +23,7 @@ const SIZE = 0.94; // Silueta compartida por el cuerpo y el sticker
 const DEPTH = 0.65; // Profundidad del cuerpo negro
 const R = 0.20; // Radio de las esquinas redondeadas
 const SAG = 0.18; // Profundidad del "mordisco" cóncavo de las aristas
-const CORNER_RADIUS = 0.08; // Radio uniforme de las esquinas
+const CORNER_RADIUS = 0.04; // Radio uniforme de las esquinas
 
 // El límite se deriva de la tapa posterior nominal de ExtrudeGeometry:
 // z = -DEPTH - bevelThickness. No modifica ni desplaza el núcleo.
