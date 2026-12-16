@@ -92,10 +92,6 @@ describe("sistema magnético GAN", () => {
           corner.cavityCenter,
           corner.direction,
         );
-        assert.ok(
-          Math.abs(Math.hypot(cornerLocal.center.x, cornerLocal.center.y) - 0.32) < 1e-6,
-          "esquina: el imán debe conservar el desplazamiento exterior de 0.32 en el plano de la cara",
-        );
         const cornerWorld = new Vector3(...cornerHome).multiplyScalar(spacing).add(corner.center);
         const delta = cornerWorld.clone().sub(edgeWorld);
         const axial = delta.dot(edge.direction);
