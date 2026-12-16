@@ -118,7 +118,8 @@ describe("sistema magnético GAN", () => {
         new Vector3(0, 0.32, -0.215),
         "barra en coordenadas locales",
       );
-      const stickerBounds = geometries.sticker.edge.computeBoundingBox();
+      geometries.sticker.edge.computeBoundingBox();
+      const stickerBounds = geometries.sticker.edge.boundingBox;
       assert.ok(stickerBounds, "el sticker debe tener límites geométricos");
       const stickerGap =
         stickerBounds.min.z - (local.center.z + imanes.MAGNET_RADIUS);
