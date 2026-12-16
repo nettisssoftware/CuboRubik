@@ -15,8 +15,12 @@ import { FACE_OFFSET, SHELL_RADIUS } from "./nucleo-cube";
 export const PIECE_WIDTH = 0.94;
 /** Profundidad nominal del cuerpo negro. */
 export const PIECE_DEPTH = 0.65;
-export const MAGNET_DIAMETER = 0.18;
+export const MAGNET_DIAMETER = 0.25;
 export const MAGNET_RADIUS = MAGNET_DIAMETER / 2;
+/** Separación radial mínima entre la boca de la cavidad y el reverso del sticker. */
+export const MAGNET_STICKER_CLEARANCE = 0.05;
+/** Plano posterior real del sticker: extrudeSticker usa bevelThickness = 0.04. */
+const STICKER_BACK_Z = -0.04;
 export const EDGE_BORE_LENGTH = PIECE_WIDTH;
 export const CORNER_MAGNET_LENGTH = 0.03;
 export const CORNER_CAVITY_DEPTH = 0.05;
@@ -43,7 +47,11 @@ const CORNER_MAGNET_ALONG = CORNER_MOUTH - MAGNET_RECESS - CORNER_MAGNET_LENGTH 
  * cóncavo (-Y). Los extremos de la barra quedan así en las uniones con las
  * esquinas; z conserva la holgura radial de 0.02 respecto al reverso del sticker.
  */
-const EDGE_CHANNEL_LOCAL = new Vector3(0, 0.32, -0.15);
+const EDGE_CHANNEL_LOCAL = new Vector3(
+  0,
+  0.32,
+  STICKER_BACK_Z - MAGNET_STICKER_CLEARANCE - MAGNET_RADIUS,
+);
 
 export type MagneticPlacement = {
   axis: Axis;

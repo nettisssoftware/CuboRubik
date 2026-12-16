@@ -57,9 +57,10 @@ describe("sistema magnético GAN", () => {
     assert.equal(shellRadius, 1.26);
     assert.equal(imanes.PIECE_WIDTH, 0.94);
     assert.equal(imanes.PIECE_DEPTH, 0.65);
-    assert.equal(imanes.MAGNET_DIAMETER, 0.18);
-    assert.equal(imanes.MAGNET_RADIUS, 0.09);
+    assert.equal(imanes.MAGNET_DIAMETER, 0.25);
+    assert.equal(imanes.MAGNET_RADIUS, 0.125);
     assert.equal(imanes.MAGNET_RADIUS * 2, imanes.MAGNET_DIAMETER);
+    assert.equal(imanes.MAGNET_STICKER_CLEARANCE, 0.05);
     assert.equal(imanes.EDGE_MAGNET_LENGTH, 0.98);
     assert.equal(imanes.EDGE_BORE_LENGTH, 0.94);
     assert.equal(imanes.EDGE_CUTTER_LENGTH, 1.044);
@@ -74,6 +75,10 @@ describe("sistema magnético GAN", () => {
       geometries.magneticBody.edge.userData.magneticBore.radius,
       imanes.MAGNET_RADIUS,
     );
+    const magnetGeometry = imanes.createMagnetGeometry(0.03);
+    assert.equal(magnetGeometry.parameters.radiusTop, 0.125);
+    assert.equal(magnetGeometry.parameters.radiusBottom, 0.125);
+    magnetGeometry.dispose();
   });
 
   it("genera 12 barras y 24 cavidades azules con posiciones y ejes válidos", () => {
@@ -108,7 +113,19 @@ describe("sistema magnético GAN", () => {
       assert.ok(
         Math.abs(placement.direction.getComponent((missingAxis + 2) % 3)) < EPSILON,
       );
-      assertVectorClose(local.center, new Vector3(0, 0.32, -0.15), "barra en coordenadas locales");
+      assertVectorClose(
+        local.center,
+        new Vector3(0, 0.32, -0.215),
+        "barra en coordenadas locales",
+      );
+      const stickerBounds = geometries.sticker.edge.computeBoundingBox();
+      assert.ok(stickerBounds, "el sticker debe tener límites geométricos");
+      const stickerGap =
+        stickerBounds.min.z - (local.center.z + imanes.MAGNET_RADIUS);
+      assert.ok(
+        Math.abs(stickerGap - imanes.MAGNET_STICKER_CLEARANCE) < EPSILON,
+        `separación cavidad-sticker esperada ${imanes.MAGNET_STICKER_CLEARANCE}, recibida ${stickerGap}`,
+      );
       assertVectorClose(local.direction, new Vector3(1, 0, 0), "eje local de la barra");
     }
 
