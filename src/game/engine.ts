@@ -35,6 +35,15 @@ import {
   type Vec3,
 } from "./cube-math";
 import { createGanGeometries, ganRoll } from "./gan-skin";
+import {
+  cornerBodyVariant,
+  CORNER_MAGNET_LENGTH,
+  createMagnetGeometry,
+  createMagnetMaterial,
+  EDGE_MAGNET_LENGTH,
+  getCornerMagnetPlacement,
+  getEdgeMagnetPlacement,
+} from "./imanes";
 import { createNucleoCore } from "./nucleo-cube";
 import { FACE_HEX_GLOW } from "./palette";
 import { createEscenario } from "./escenario";
@@ -896,7 +905,8 @@ export class CubeEngine {
       !anim.user ||
       anim.layer === null ||
       Math.abs(anim.quarters) !== 1
-    ) return;
+    )
+      return;
 
     this.announcedValidMove = true;
     this.hooks.onValidStartMove();
@@ -974,7 +984,9 @@ export class CubeEngine {
       from: slice.angle,
       to: target,
       elapsed: 0,
-      dur: this.reduced ? 0.04 : Math.max(0.14, TURN_MS * Math.abs(target - slice.angle) / (Math.PI / 2)),
+      dur: this.reduced
+        ? 0.04
+        : Math.max(0.14, (TURN_MS * Math.abs(target - slice.angle)) / (Math.PI / 2)),
       quarters,
       bases: slice.bases,
       user: true,
@@ -1196,8 +1208,6 @@ export class CubeEngine {
     this.orbiting = true;
   }
 
-
-
   private capture(axis: Axis, layer: Layer | null): Basis[] {
     const list: Basis[] = [];
 
@@ -1235,13 +1245,9 @@ export class CubeEngine {
       );
       quatFromOri(piece.ori, piece.mesh.quaternion, this.tmpA, this.tmpB, this.tmpC);
     }
-
   }
 
-  private pick(
-    clientX: number,
-    clientY: number,
-  ): { piece: Piece | null; point: Vector3 } | null {
+  private pick(clientX: number, clientY: number): { piece: Piece | null; point: Vector3 } | null {
     const rect = this.dom.getBoundingClientRect();
 
     this.ndc.set(
@@ -1286,16 +1292,24 @@ export class CubeEngine {
     for (const [id, hex] of Object.entries(FACE_HEX_GLOW)) {
       const mat = new MeshPhysicalMaterial({
         color: hex,
-        roughness: 0.00,
+        roughness: 0.0,
         metalness: 0.04,
         ior: 1.5,
-        clearcoat: 0.90,
+        clearcoat: 0.9,
         clearcoatRoughness: 0.03,
         envMapIntensity: 0.84,
       });
       stickerMats.set(id, mat);
       this.mats.push(mat);
     }
+
+    const edgeMagnetGeometry = createMagnetGeometry(EDGE_MAGNET_LENGTH);
+    const cornerMagnetGeometry = createMagnetGeometry(CORNER_MAGNET_LENGTH);
+    const edgeMagnetMaterial = createMagnetMaterial("edge");
+    const cornerMagnetMaterial = createMagnetMaterial("corner");
+    this.geos.push(edgeMagnetGeometry, cornerMagnetGeometry);
+    this.mats.push(edgeMagnetMaterial, cornerMagnetMaterial);
+    const magnetUp = new Vector3(0, 1, 0);
 
     return createSolved().map((data, id) => {
       const mesh = new Group();
@@ -1318,10 +1332,10 @@ export class CubeEngine {
           mat = new MeshPhysicalMaterial({
             color: "#ffffff",
             map: this.logoTexture,
-            roughness: 0.00,
+            roughness: 0.0,
             metalness: 0.04,
             ior: 1.5,
-            clearcoat: 0.90,
+            clearcoat: 0.9,
             clearcoatRoughness: 0.03,
             envMapIntensity: 0.84,
           });
@@ -1332,8 +1346,17 @@ export class CubeEngine {
 
         const face = new Group();
 
-        // NUEVO: Añadir el cuerpo negro idéntico al sticker
-        const body = new Mesh(gan.body[kind], plastic);
+        let bodyGeometry = gan.body[kind];
+        if (kind === "edge") {
+          const placement = getEdgeMagnetPlacement(data.home);
+          if (axis === placement.faceAxis) bodyGeometry = gan.magneticBody.edge;
+        } else if (kind === "corner") {
+          bodyGeometry =
+            cornerBodyVariant(data.home, axis) === "a"
+              ? gan.magneticBody.cornerA
+              : gan.magneticBody.cornerB;
+        }
+        const body = new Mesh(bodyGeometry, plastic);
         body.position.z = 0;
         face.add(body);
 
@@ -1358,6 +1381,26 @@ export class CubeEngine {
 
         face.add(sticker);
         mesh.add(face);
+      }
+
+      if (kind === "edge") {
+        const placement = getEdgeMagnetPlacement(data.home);
+        const magnet = new Mesh(edgeMagnetGeometry, edgeMagnetMaterial);
+        magnet.position.copy(placement.center);
+        magnet.quaternion.setFromUnitVectors(magnetUp, placement.direction);
+        magnet.name = "iman-verde";
+        magnet.userData.magneticRole = "edge";
+        mesh.add(magnet);
+      } else if (kind === "corner") {
+        for (const magnetAxis of [0, 1, 2] as const) {
+          const placement = getCornerMagnetPlacement(data.home, magnetAxis);
+          const magnet = new Mesh(cornerMagnetGeometry, cornerMagnetMaterial);
+          magnet.position.copy(placement.center);
+          magnet.quaternion.setFromUnitVectors(magnetUp, placement.direction);
+          magnet.name = `iman-azul-${magnetAxis}`;
+          magnet.userData.magneticRole = "corner";
+          mesh.add(magnet);
+        }
       }
 
       if (activeFaces === 1) {
@@ -1415,7 +1458,7 @@ export class CubeEngine {
     const amb = new AmbientLight("#ffffff", 0.88);
     const hemi = new HemisphereLight("#ffffff", "#ffffff", 0.88);
 
-    this.cameraLight = new DirectionalLight("#ffffff", 0.90);
+    this.cameraLight = new DirectionalLight("#ffffff", 0.9);
     this.cameraLight.position.set(0, 0, 1); // Un poco adelante de la cámara
     this.camera.add(this.cameraLight); // La luz permanece como hija de la cámara.
     scene.add(this.camera); // La cámara debe estar en la escena
@@ -1491,7 +1534,6 @@ export class CubeEngine {
 
     this.syncAll();
     this.hooks.onPhase(this.phase);
-
   }
 
   public initSettings(settings: {

@@ -10,18 +10,25 @@ import {
 import type { Axis, Vec3 } from "./cube-math";
 import { CUBE_SPACING, FACE_OFFSET, SHELL_RADIUS } from "./nucleo-cube";
 import { Brush, Evaluator, SUBTRACTION } from "three-bvh-csg";
+import { createIntegratedMagneticBodies } from "./imanes";
 
 export type TileKind = "center" | "edge" | "corner";
 
 export type GanGeos = {
   body: Record<TileKind, BufferGeometry>;
+  /** Perforaciones magnéticas derivadas. Las siluetas de `body` no se reemplazan. */
+  magneticBody: {
+    edge: BufferGeometry;
+    cornerA: BufferGeometry;
+    cornerB: BufferGeometry;
+  };
   sticker: Record<TileKind, ExtrudeGeometry>;
   all: BufferGeometry[];
 };
 
 const SIZE = 0.94; // Silueta compartida por el cuerpo y el sticker
 const DEPTH = 0.65; // Profundidad del cuerpo negro
-const R = 0.20; // Radio de las esquinas redondeadas
+const R = 0.2; // Radio de las esquinas redondeadas
 const SAG = 0.18; // Profundidad del "mordisco" cóncavo de las aristas
 const CORNER_RADIUS = 0.04; // Radio uniforme de las esquinas
 
@@ -44,13 +51,16 @@ export function createGanGeometries(): GanGeos {
     corner: extrudeBodyWithCavity(loopCorner, DEPTH, "corner"),
   };
   const sticker = {
-    center: extrudeSticker(loopCenter),    edge: extrudeSticker(loopEdge),
+    center: extrudeSticker(loopCenter),
+    edge: extrudeSticker(loopEdge),
     corner: extrudeSticker(loopCorner),
   };
+  const magneticBody = createIntegratedMagneticBodies(body.edge, body.corner);
   return {
     body,
+    magneticBody,
     sticker,
-    all: [...Object.values(body), ...Object.values(sticker)],
+    all: [...Object.values(body), ...Object.values(magneticBody), ...Object.values(sticker)],
   };
 }
 
@@ -97,7 +107,8 @@ function edgeBulge(a: number, sag: number): Pt[] {
   for (let i = 0; i <= steps; i++) {
     const ang = left + ((right - left) * i) / steps;
     push(loop, Math.cos(ang) * Rarc, cy + Math.sin(ang) * Rarc);
-  }  const cornerRadius = CORNER_RADIUS;
+  }
+  const cornerRadius = CORNER_RADIUS;
   push(loop, half, half - cornerRadius);
   arc(loop, half - cornerRadius, half - cornerRadius, cornerRadius, 0, Math.PI / 2, 8);
   push(loop, -half + cornerRadius, half);
@@ -151,7 +162,8 @@ function extrudeBodyWithCavity(loop: Pt[], depth: number, kind: TileKind): Buffe
   sphereBrush.updateMatrixWorld(true);
 
   const evaluator = new Evaluator();
-  evaluator.useGroups = false;  const result = evaluator.evaluate(bodyBrush, sphereBrush, SUBTRACTION);
+  evaluator.useGroups = false;
+  const result = evaluator.evaluate(bodyBrush, sphereBrush, SUBTRACTION);
   const geometry = result.geometry;
   geometry.computeVertexNormals();
   geometry.computeBoundingBox();
@@ -197,7 +209,7 @@ function extrudeSticker(loop: Pt[]): ExtrudeGeometry {
     bevelSegments: 2,
     curveSegments: 4,
   });
-  geo.translate(0, 0, -0.00);
+  geo.translate(0, 0, -0.0);
   return geo;
 }
 
@@ -205,7 +217,8 @@ function extrudeSticker(loop: Pt[]): ExtrudeGeometry {
 
 const LX: Record<string, Vector3> = {
   "2+": new Vector3(1, 0, 0),
-  "2-": new Vector3(-1, 0, 0),  "1+": new Vector3(1, 0, 0),
+  "2-": new Vector3(-1, 0, 0),
+  "1+": new Vector3(1, 0, 0),
   "1-": new Vector3(1, 0, 0),
   "0+": new Vector3(0, 0, -1),
   "0-": new Vector3(0, 0, 1),
@@ -259,7 +272,8 @@ function cubeOriginInFaceLocal(home: Vec3, axis: Axis, roll: number): Vector3 {
   else if (sign < 0) faceEuler.y = Math.PI;
 
   orientQ.setFromEuler(faceEuler);
-  rollQ.setFromAxisAngle(localZ, roll);  faceQ.copy(orientQ).multiply(rollQ);
+  rollQ.setFromAxisAngle(localZ, roll);
+  faceQ.copy(orientQ).multiply(rollQ);
 
   originV.set(-home[0] * CUBE_SPACING, -home[1] * CUBE_SPACING, -home[2] * CUBE_SPACING);
   originV.setComponent(axis, originV.getComponent(axis) - sign * FACE_OFFSET);
