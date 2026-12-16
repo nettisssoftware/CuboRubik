@@ -4,9 +4,9 @@ import { BoxGeometry, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three"
 import { createServer, type ViteDevServer } from "vite";
 
 let server: ViteDevServer;
-let imanes: any;
-let ganGeometries: any;
-let createSolved: () => Array<{ home: [number, number, number] }>;
+let imanes: typeof import("./imanes");
+let ganGeometries: ReturnType<typeof import("./gan-skin").createGanGeometries>;
+let createSolved: typeof import("./cube-math").createSolved;
 const generatedGeometries: import("three").BufferGeometry[] = [];
 
 describe("sistema magnético GAN", () => {
