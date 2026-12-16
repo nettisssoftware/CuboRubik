@@ -20,6 +20,7 @@ export type MagneticPlacement = {
   direction: Vector3;
 };
 export type CornerMagnetPlacement = MagneticPlacement & {
+  contactPoint: Vector3;
   cavityCenter: Vector3;
 };
 
@@ -31,12 +32,35 @@ function axisVector(axis: Axis, sign = 1): Vector3 {
 function worldCenter(home: Vec3): Vector3 {
   return new Vector3(home[0], home[1], home[2]).multiplyScalar(CUBE_SPACING);
 }
-function interfacePoint(edgeHome: Vec3, cornerHome: Vec3): Vector3 {
-  return worldCenter(edgeHome).add(worldCenter(cornerHome)).multiplyScalar(0.5)
-    .normalize().multiplyScalar(SHELL_RADIUS);
+function cornerSurfacePoint(home: Vec3, interfaceAxis: Axis): Vector3 {
+  // El imán se ancla en la superficie esférica real del cuerpo de esquina.
+  // La cara de corte es la contigua a la interfaz, de modo que el taladro
+  // atraviesa material existente y abre hacia la arista vecina.
+  const faceAxis = ((interfaceAxis + 1) % 3) as Axis;
+  const rotation = faceQuaternion(home, faceAxis, "corner");
+  const towardEdge = axisVector(interfaceAxis, -home[interfaceAxis]);
+  const localX = new Vector3(1, 0, 0).applyQuaternion(rotation);
+  const localY = new Vector3(0, 1, 0).applyQuaternion(rotation);
+  const useX = Math.abs(localX.dot(towardEdge)) >= Math.abs(localY.dot(towardEdge));
+  const localDirection = useX ? localX : localY;
+  const boundarySign = localDirection.dot(towardEdge) > 0 ? 1 : -1;
+  const profile = [0.35, 0.35];
+  profile[useX ? 0 : 1] = boundarySign * 0.47;
+
+  const dx = profile[0]! - CUBE_SPACING;
+  const dy = profile[1]! - CUBE_SPACING;
+  const radicand = SHELL_RADIUS ** 2 - dx ** 2 - dy ** 2;
+  if (radicand < 0) throw new Error("La interfaz magnética quedó fuera de la esfera maestra.");
+  const localPoint = new Vector3(
+    profile[0]!,
+    profile[1]!,
+    -(CUBE_SPACING + FACE_OFFSET) + Math.sqrt(radicand),
+  );
+  const facePosition = axisVector(faceAxis, home[faceAxis] * FACE_OFFSET);
+  return facePosition.add(localPoint.applyQuaternion(rotation));
 }
 
-/** Una barra longitudinal por arista, centrada entre sus dos interfaces radiales. */
+/** Una barra longitudinal por arista, alineada con las dos superficies de esquina. */
 export function getEdgeMagnetPlacement(home: Vec3): MagneticPlacement {
   const axis = ([0, 1, 2] as Axis[]).find((a) => home[a] === 0);
   if (axis === undefined) throw new Error("La pieza indicada no es una arista.");
@@ -45,8 +69,8 @@ export function getEdgeMagnetPlacement(home: Vec3): MagneticPlacement {
   const negative: Vec3 = [...home] as Vec3;
   positive[axis] = 1;
   negative[axis] = -1;
-  const p1 = interfacePoint(home, positive);
-  const p2 = interfacePoint(home, negative);
+  const p1 = worldCenter(positive).add(getCornerMagnetPlacement(positive, axis).contactPoint);
+  const p2 = worldCenter(negative).add(getCornerMagnetPlacement(negative, axis).contactPoint);
   const center = p1.add(p2).multiplyScalar(0.5).sub(edgeCenter);
   center.setComponent(axis, 0);
   return { axis, center, direction: axisVector(axis) };
@@ -58,15 +82,11 @@ export function getCornerMagnetPlacement(home: Vec3, axis: Axis): CornerMagnetPl
   if (sign === 0 || home.filter((v) => v !== 0).length !== 3) {
     throw new Error("La pieza indicada no es una esquina o el eje no es válido.");
   }
-  const edgeHome: Vec3 = [...home] as Vec3;
-  edgeHome[axis] = 0;
-  const point = interfacePoint(edgeHome, home);
+  const contactPoint = cornerSurfacePoint(home, axis);
   const inward = axisVector(axis, sign);
-  const center = point.clone().addScaledVector(inward, 0.035).sub(worldCenter(home));
-  const cavityCenter = point.clone()
-    .addScaledVector(inward, CORNER_CAVITY_DEPTH / 2)
-    .sub(worldCenter(home));
-  return { axis, center, cavityCenter, direction: inward };
+  const center = contactPoint.clone().addScaledVector(inward, 0.035);
+  const cavityCenter = contactPoint.clone().addScaledVector(inward, CORNER_CAVITY_DEPTH / 2);
+  return { axis, center, contactPoint, cavityCenter, direction: inward };
 }
 
 function faceQuaternion(home: Vec3, axis: Axis, kind: TileKind): Quaternion {
