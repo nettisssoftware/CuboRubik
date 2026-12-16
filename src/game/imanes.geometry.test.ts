@@ -35,8 +35,8 @@ describe("sistema magnético GAN", () => {
     assert.equal(shellRadius, 1.26);
     assert.equal(imanes.PIECE_WIDTH, 0.94);
     assert.equal(imanes.PIECE_DEPTH, 0.65);
-    assert.equal(imanes.MAGNET_DIAMETER, 0.12);
-    assert.equal(imanes.MAGNET_RADIUS, 0.06);
+    assert.equal(imanes.MAGNET_DIAMETER, 0.18);
+    assert.equal(imanes.MAGNET_RADIUS, 0.09);
     assert.equal(imanes.EDGE_MAGNET_LENGTH, 0.98);
     assert.equal(imanes.EDGE_BORE_LENGTH, 0.94);
     assert.equal(imanes.CORNER_MAGNET_LENGTH, 0.03);

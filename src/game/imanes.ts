@@ -15,7 +15,7 @@ import { FACE_OFFSET, SHELL_RADIUS } from "./nucleo-cube";
 export const PIECE_WIDTH = 0.94;
 /** Profundidad nominal del cuerpo negro. */
 export const PIECE_DEPTH = 0.65;
-export const MAGNET_DIAMETER = 0.12;
+export const MAGNET_DIAMETER = 0.18;
 export const MAGNET_RADIUS = MAGNET_DIAMETER / 2;
 export const EDGE_BORE_LENGTH = PIECE_WIDTH;
 export const CORNER_MAGNET_LENGTH = 0.03;
@@ -39,7 +39,12 @@ const CORNER_CAVITY_ALONG = (CORNER_CAVITY_OUTER + CORNER_CAVITY_INNER) / 2;
 const CORNER_MAGNET_ALONG = CORNER_MOUTH - MAGNET_RECESS - CORNER_MAGNET_LENGTH / 2;
 
 /** Cerca del sticker y de la junta, donde la boca circular queda a la vista. */
-const EDGE_CHANNEL_LOCAL = new Vector3(0, -0.16, -0.18);
+/**
+ * El sticker ocupa z=-0.04..0.08 por su bisel posterior de 0.04.
+ * Con radio 0.09, z=-0.15 deja 0.02 de holgura hasta su cara inferior.
+ * Así el imán queda alto en la pared lateral sin alcanzar el sticker.
+ */
+const EDGE_CHANNEL_LOCAL = new Vector3(0, -0.16, -0.15);
 
 export type MagneticPlacement = {
   axis: Axis;

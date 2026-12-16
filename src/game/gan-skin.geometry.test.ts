@@ -5,9 +5,11 @@ import { createServer, type ViteDevServer } from "vite";
 
 let server: ViteDevServer;
 let geometries: Awaited<ReturnType<typeof loadGeometries>>;
+let magnetic: Record<string, any>;
 
 async function loadGeometries() {
   const module = await server.ssrLoadModule("/src/game/gan-skin.ts");
+  magnetic = await server.ssrLoadModule("/src/game/imanes.ts");
   return module.createGanGeometries() as {
     body: Record<"center" | "edge" | "corner", import("three").BufferGeometry>;
     sticker: Record<"center" | "edge" | "corner", import("three").BufferGeometry>;
@@ -66,6 +68,46 @@ describe("cavidades esféricas integradas en los cuerpos GAN", () => {
           `${kind}: la normal no es cóncava`);
       }
       mesh.material.dispose();
+    }
+  });
+});
+
+describe("holgura y diámetro de los imanes laterales", () => {
+  it("mantiene una separación circular de 0.02 respecto al reverso del sticker", () => {
+    const radius = magnetic.MAGNET_RADIUS as number;
+    assert.equal(magnetic.MAGNET_DIAMETER, 0.18);
+    assert.equal(radius, 0.09);
+
+    const sticker = geometries.sticker.edge;
+    sticker.computeBoundingBox();
+    assert.ok(sticker.boundingBox);
+    const stickerBack = sticker.boundingBox.min.z;
+
+    const edgeHome = [1, 1, 0] as const;
+    const edgePlacement = magnetic.getEdgeMagnetPlacement(edgeHome);
+    const edgeLocal = magnetic.toFaceLocal(
+      edgeHome,
+      edgePlacement.faceAxis,
+      "edge",
+      edgePlacement.center,
+      edgePlacement.direction,
+    );
+    const edgeGap = stickerBack - (edgeLocal.center.z + radius);
+    assert.ok(Math.abs(edgeGap - 0.02) < 1e-6, `arista: holgura real ${edgeGap}`);
+
+    for (const home of [[-1, 1, 1], [1, 1, 1]] as const) {
+      const faceAxis = 0;
+      const interfaceAxis = 2;
+      const placement = magnetic.getCornerMagnetPlacement(home, interfaceAxis);
+      const local = magnetic.toFaceLocal(
+        home,
+        faceAxis,
+        "corner",
+        placement.cavityCenter,
+        placement.direction,
+      );
+      const gap = stickerBack - (local.center.z + radius);
+      assert.ok(Math.abs(gap - 0.02) < 1e-6, `esquina ${home}: holgura real ${gap}`);
     }
   });
 });
