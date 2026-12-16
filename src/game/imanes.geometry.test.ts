@@ -267,7 +267,7 @@ describe("sistema magnético GAN", () => {
       0,
       "la perforación verde no quedó abierta",
     );
-    const beside = origin.clone().add(new Vector3(0, 0.12, 0));
+    const beside = origin.clone().add(new Vector3(0, 0.15, 0));
     assert.ok(new Raycaster(beside, edgeLocal.direction).intersectObject(bored).length > 0);
     original.material.dispose();
     bored.material.dispose();

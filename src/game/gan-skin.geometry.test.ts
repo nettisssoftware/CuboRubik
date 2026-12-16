@@ -73,10 +73,10 @@ describe("cavidades esféricas integradas en los cuerpos GAN", () => {
 });
 
 describe("holgura y diámetro de los imanes laterales", () => {
-  it("mantiene una separación circular de 0.02 respecto al reverso del sticker", () => {
+  it("mantiene una separación circular de 0.05 respecto al reverso del sticker", () => {
     const radius = magnetic.MAGNET_RADIUS as number;
-    assert.equal(magnetic.MAGNET_DIAMETER, 0.18);
-    assert.equal(radius, 0.09);
+    assert.equal(magnetic.MAGNET_DIAMETER, 0.25);
+    assert.equal(radius, 0.125);
 
     const sticker = geometries.sticker.edge;
     sticker.computeBoundingBox();
@@ -93,7 +93,7 @@ describe("holgura y diámetro de los imanes laterales", () => {
       edgePlacement.direction,
     );
     const edgeGap = stickerBack - (edgeLocal.center.z + radius);
-    assert.ok(Math.abs(edgeGap - 0.02) < 1e-6, `arista: holgura real ${edgeGap}`);
+    assert.ok(Math.abs(edgeGap - 0.05) < 1e-6, `arista: holgura real ${edgeGap}`);
 
     for (const home of [[-1, 1, 1], [1, 1, 1]] as const) {
       const faceAxis = 0;
@@ -107,7 +107,7 @@ describe("holgura y diámetro de los imanes laterales", () => {
         placement.direction,
       );
       const gap = stickerBack - (local.center.z + radius);
-      assert.ok(Math.abs(gap - 0.02) < 1e-6, `esquina ${home}: holgura real ${gap}`);
+      assert.ok(Math.abs(gap - 0.05) < 1e-6, `esquina ${home}: holgura real ${gap}`);
     }
   });
 });
