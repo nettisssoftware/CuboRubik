@@ -1390,6 +1390,7 @@ export class CubeEngine {
         magnet.quaternion.setFromUnitVectors(magnetUp, placement.direction);
         magnet.name = "iman-verde";
         magnet.userData.magneticRole = "edge";
+        magnet.renderOrder = 4;
         mesh.add(magnet);
       } else if (kind === "corner") {
         for (const magnetAxis of [0, 1, 2] as const) {
@@ -1399,6 +1400,7 @@ export class CubeEngine {
           magnet.quaternion.setFromUnitVectors(magnetUp, placement.direction);
           magnet.name = `iman-azul-${magnetAxis}`;
           magnet.userData.magneticRole = "corner";
+          magnet.renderOrder = 4;
           mesh.add(magnet);
         }
       }

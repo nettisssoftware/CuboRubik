@@ -37,7 +37,7 @@ describe("sistema magnético GAN", () => {
     assert.equal(imanes.PIECE_DEPTH, 0.65);
     assert.equal(imanes.MAGNET_DIAMETER, 0.12);
     assert.equal(imanes.MAGNET_RADIUS, 0.06);
-    assert.equal(imanes.EDGE_MAGNET_LENGTH, 0.9);
+    assert.equal(imanes.EDGE_MAGNET_LENGTH, 0.98);
     assert.equal(imanes.EDGE_BORE_LENGTH, 0.94);
     assert.equal(imanes.CORNER_MAGNET_LENGTH, 0.03);
     assert.equal(imanes.CORNER_CAVITY_DEPTH, 0.05);
@@ -92,7 +92,10 @@ describe("sistema magnético GAN", () => {
         const gapAxial = Math.abs(gap.dot(edge.direction));
         const gapPerp = gap.addScaledVector(edge.direction, -gap.dot(edge.direction)).length();
         assert.ok(gapPerp < 1e-6);
-        assert.ok(Math.abs(gapAxial - 0.09) < 1e-6, `separación axial ${gapAxial}`);
+        assert.ok(
+          Math.abs(gapAxial - (spacing - imanes.EDGE_MAGNET_LENGTH)) < 1e-6,
+          `separación axial ${gapAxial}`,
+        );
       }
     }
   });

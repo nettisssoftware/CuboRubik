@@ -17,7 +17,6 @@ export const PIECE_WIDTH = 0.94;
 export const PIECE_DEPTH = 0.65;
 export const MAGNET_DIAMETER = 0.12;
 export const MAGNET_RADIUS = MAGNET_DIAMETER / 2;
-export const EDGE_MAGNET_LENGTH = 0.9;
 export const EDGE_BORE_LENGTH = PIECE_WIDTH;
 export const CORNER_MAGNET_LENGTH = 0.03;
 export const CORNER_CAVITY_DEPTH = 0.05;
@@ -28,6 +27,9 @@ const NOMINAL_HALF = PIECE_WIDTH / 2;
 const LATERAL_HALF = NOMINAL_HALF + BEVEL_LIP;
 const CSG_EPSILON = 0.012;
 
+/** Caras verdes a 0.02 de la boca real (±0.51), no de la lateral nominal, para que el neón asome en la junta. */
+export const EDGE_MAGNET_LENGTH = (LATERAL_HALF - MAGNET_RECESS) * 2;
+
 export const EDGE_CUTTER_LENGTH = EDGE_BORE_LENGTH + BEVEL_LIP * 2 + CSG_EPSILON * 2;
 const CORNER_MOUTH = LATERAL_HALF;
 const CORNER_CAVITY_INNER = CORNER_MOUTH - CORNER_CAVITY_DEPTH;
@@ -36,11 +38,8 @@ export const CORNER_CUTTER_LENGTH = CORNER_CAVITY_OUTER - CORNER_CAVITY_INNER;
 const CORNER_CAVITY_ALONG = (CORNER_CAVITY_OUTER + CORNER_CAVITY_INNER) / 2;
 const CORNER_MAGNET_ALONG = CORNER_MOUTH - MAGNET_RECESS - CORNER_MAGNET_LENGTH / 2;
 
-/**
- * Canal en el marco sin rotar de la placa GAN: a lo largo de X local,
- * dentro del plástico y lejos del sticker. ganRoll lleva X al eje de la arista.
- */
-const EDGE_CHANNEL_LOCAL = new Vector3(0, -0.28, -0.32);
+/** Cerca del sticker y de la junta, donde la boca circular queda a la vista. */
+const EDGE_CHANNEL_LOCAL = new Vector3(0, -0.16, -0.18);
 
 export type MagneticPlacement = {
   axis: Axis;
@@ -227,20 +226,21 @@ export function createMagnetGeometry(length: number): CylinderGeometry {
   return new CylinderGeometry(MAGNET_RADIUS, MAGNET_RADIUS, length, 32, 1, false);
 }
 
-/** Hierro barnizado: verde neón en aristas, azul neón en esquinas. No toca los stickers. */
+/** Hierro barnizado con neón fuerte. El emisivo alto hace visible el disco dentro de la junta. */
 export function createMagnetMaterial(role: "edge" | "corner"): MeshPhysicalMaterial {
   const edge = role === "edge";
+  const neon = edge ? "#39ff14" : "#2f7bff";
   return new MeshPhysicalMaterial({
-    color: edge ? "#39ff14" : "#2f6bff",
-    emissive: edge ? "#14ff5a" : "#1244ff",
-    emissiveIntensity: 0.42,
-    metalness: 0.92,
-    roughness: 0.16,
+    color: neon,
+    emissive: neon,
+    emissiveIntensity: 3.6,
+    metalness: 0.42,
+    roughness: 0.18,
     clearcoat: 1,
-    clearcoatRoughness: 0.05,
-    envMapIntensity: 1.35,
+    clearcoatRoughness: 0.04,
+    envMapIntensity: 1.15,
     polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
   });
 }
