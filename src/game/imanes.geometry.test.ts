@@ -68,12 +68,34 @@ describe("sistema magnético GAN", () => {
       (candidate) => candidate.home.filter((value) => value !== 0).length === 2,
     )) {
       const edge = imanes.getEdgeMagnetPlacement(piece.home);
+      const edgeLocal = imanes.toFaceLocal(
+        piece.home,
+        edge.faceAxis,
+        "edge",
+        edge.center,
+        edge.direction,
+      );
+      assert.ok(
+        Math.abs(edgeLocal.center.y - 0.32) < 1e-6,
+        "arista: el imán debe quedar en el extremo exterior, opuesto al mordisco",
+      );
       const edgeWorld = new Vector3(...piece.home).multiplyScalar(spacing).add(edge.center);
       assert.ok(Math.abs(edge.center.getComponent(edge.axis)) < 1e-8);
       for (const sign of [-1, 1] as const) {
         const cornerHome = [...piece.home] as [number, number, number];
         cornerHome[edge.axis] = sign;
         const corner = imanes.getCornerMagnetPlacement(cornerHome, edge.axis);
+        const cornerLocal = imanes.toFaceLocal(
+          cornerHome,
+          corner.faceAxis,
+          "corner",
+          corner.cavityCenter,
+          corner.direction,
+        );
+        assert.ok(
+          Math.abs(cornerLocal.center.y - 0.32) < 1e-6,
+          "esquina: el imán debe quedar en el extremo exterior de la placa",
+        );
         const cornerWorld = new Vector3(...cornerHome).multiplyScalar(spacing).add(corner.center);
         const delta = cornerWorld.clone().sub(edgeWorld);
         const axial = delta.dot(edge.direction);

@@ -38,13 +38,12 @@ export const CORNER_CUTTER_LENGTH = CORNER_CAVITY_OUTER - CORNER_CAVITY_INNER;
 const CORNER_CAVITY_ALONG = (CORNER_CAVITY_OUTER + CORNER_CAVITY_INNER) / 2;
 const CORNER_MAGNET_ALONG = CORNER_MOUTH - MAGNET_RECESS - CORNER_MAGNET_LENGTH / 2;
 
-/** Cerca del sticker y de la junta, donde la boca circular queda a la vista. */
 /**
- * El sticker ocupa z=-0.04..0.08 por su bisel posterior de 0.04.
- * Con radio 0.09, z=-0.15 deja 0.02 de holgura hasta su cara inferior.
- * Así el imán queda alto en la pared lateral sin alcanzar el sticker.
+ * Lleva el canal al extremo exterior de la placa (+Y local), opuesto al mordisco
+ * cóncavo (-Y). Los extremos de la barra quedan así en las uniones con las
+ * esquinas; z conserva la holgura radial de 0.02 respecto al reverso del sticker.
  */
-const EDGE_CHANNEL_LOCAL = new Vector3(0, -0.16, -0.15);
+const EDGE_CHANNEL_LOCAL = new Vector3(0, 0.32, -0.15);
 
 export type MagneticPlacement = {
   axis: Axis;
