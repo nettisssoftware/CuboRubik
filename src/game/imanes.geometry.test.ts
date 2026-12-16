@@ -42,6 +42,7 @@ describe("sistema magnético GAN", () => {
     assert.equal(imanes.CORNER_MAGNET_LENGTH, 0.03);
     assert.equal(imanes.CORNER_CAVITY_DEPTH, 0.05);
     assert.equal(imanes.MAGNET_RADIUS, 0.06);
+    assert.equal(imanes.MAGNET_RECESS, 0.02);
   });
 
   it("alinea las dos puntas verdes con los frentes azules de sus esquinas", () => {
