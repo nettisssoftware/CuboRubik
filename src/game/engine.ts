@@ -208,7 +208,8 @@ export class CubeEngine {
   private announcedMove = false;
   private announcedValidMove = false;
 
-  private readonly theta = 0;  private sens = 0.0052;
+  private readonly theta = 0;
+  private sens = 0.0052;
   private moveSens = 1;
   private readonly phi = 1.02;
   private cameraInitialized = false;
@@ -407,7 +408,8 @@ export class CubeEngine {
   start() {
     if (this.phase !== "ready") return;
     this.sfx.unlock();
-    this.beginScramble();  }
+    this.beginScramble();
+  }
 
   replay() {
     if (this.phase !== "won") return;
@@ -607,6 +609,7 @@ export class CubeEngine {
       if (dist < 11) return;
 
       const choice = this.chooseAxis(tdx, tdy, dist);
+
       if (choice === "wait") return;
 
       if (choice === null || !this.pendingPiece) {
@@ -805,7 +808,8 @@ export class CubeEngine {
 
     const anim: Anim = {
       axis: move.axis,
-      layer: move.layer,      from: 0,
+      layer: move.layer,
+      from: 0,
       to: (move.dir * Math.PI) / 2,
       elapsed: 0,
       dur: this.reduced ? Math.min(0.04, dur) : dur,
@@ -1004,7 +1008,8 @@ export class CubeEngine {
 
     this.anim = {
       axis: slice.axis,
-      layer: slice.layer,      from: slice.angle,
+      layer: slice.layer,
+      from: slice.angle,
       to: 0,
       elapsed: 0,
       dur: 0.12,
@@ -1203,6 +1208,7 @@ export class CubeEngine {
   }
 
 
+
   private capture(axis: Axis, layer: Layer | null): Basis[] {
     const list: Basis[] = [];
 
@@ -1305,14 +1311,22 @@ export class CubeEngine {
     const edgeMagnetGeometry = createMagnetGeometry(EDGE_MAGNET_LENGTH);
     const cornerMagnetGeometry = createMagnetGeometry(CORNER_MAGNET_LENGTH);
     const edgeMagnetMaterial = new MeshPhysicalMaterial({
-      color: "#00f05a", roughness: 0.14, metalness: 0.88,
-      clearcoat: 0.96, clearcoatRoughness: 0.08,
-      emissive: "#00a83c", emissiveIntensity: 0.22,
+      color: "#00f05a",
+      roughness: 0.14,
+      metalness: 0.88,
+      clearcoat: 0.96,
+      clearcoatRoughness: 0.08,
+      emissive: "#00a83c",
+      emissiveIntensity: 0.22,
     });
     const cornerMagnetMaterial = new MeshPhysicalMaterial({
-      color: "#145cff", roughness: 0.14, metalness: 0.88,
-      clearcoat: 0.96, clearcoatRoughness: 0.08,
-      emissive: "#0739d8", emissiveIntensity: 0.22,
+      color: "#145cff",
+      roughness: 0.14,
+      metalness: 0.88,
+      clearcoat: 0.96,
+      clearcoatRoughness: 0.08,
+      emissive: "#0739d8",
+      emissiveIntensity: 0.22,
     });
     this.geos.push(edgeMagnetGeometry, cornerMagnetGeometry);
     this.mats.push(edgeMagnetMaterial, cornerMagnetMaterial);
@@ -1358,7 +1372,10 @@ export class CubeEngine {
           const placement = getEdgeMagnetPlacement(data.home);
           const local = toFaceLocal(data.home, axis, kind, placement.center, placement.direction);
           bodyGeometry = createMagneticBoreGeometry(
-            gan.body.edge, local.center, local.direction, EDGE_BORE_LENGTH,
+            gan.body.edge,
+            local.center,
+            local.direction,
+            EDGE_BORE_LENGTH,
             `edge-${id}-face-${axis}`,
           );
           this.geos.push(bodyGeometry);
@@ -1366,7 +1383,10 @@ export class CubeEngine {
           const placement = getCornerMagnetPlacement(data.home, axis);
           const local = toFaceLocal(data.home, axis, kind, placement.cavityCenter, placement.direction);
           bodyGeometry = createMagneticBoreGeometry(
-            gan.body.corner, local.center, local.direction, CORNER_CAVITY_DEPTH,
+            gan.body.corner,
+            local.center,
+            local.direction,
+            CORNER_CAVITY_DEPTH,
             `corner-${id}-face-${axis}`,
           );
           this.geos.push(bodyGeometry);
@@ -1456,7 +1476,8 @@ export class CubeEngine {
     )
       return;
     try {
-      navigator.vibrate(pattern);    } catch {
+      navigator.vibrate(pattern);
+    } catch {
       /* Unsupported vibration API. */
     }
   }
