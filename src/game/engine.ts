@@ -1370,15 +1370,20 @@ export class CubeEngine {
         let bodyGeometry = gan.body[kind];
         if (kind === "edge") {
           const placement = getEdgeMagnetPlacement(data.home);
-          const local = toFaceLocal(data.home, axis, kind, placement.center, placement.direction);
-          bodyGeometry = createMagneticBoreGeometry(
-            gan.body.edge,
-            local.center,
-            local.direction,
-            EDGE_BORE_LENGTH,
-            `edge-${id}-face-${axis}`,
-          );
-          this.geos.push(bodyGeometry);
+          // La barra atraviesa el volumen de una sola de las dos placas GAN;
+          // la otra no contiene material en ese eje y se conserva intacta.
+          const boreFaceAxis = ((placement.axis + 1) % 3) as Axis;
+          if (axis === boreFaceAxis) {
+            const local = toFaceLocal(data.home, axis, kind, placement.center, placement.direction);
+            bodyGeometry = createMagneticBoreGeometry(
+              gan.body.edge,
+              local.center,
+              local.direction,
+              EDGE_BORE_LENGTH,
+              `edge-${id}-face-${axis}`,
+            );
+            this.geos.push(bodyGeometry);
+          }
         } else if (kind === "corner") {
           // La cavidad se corta en la cara contigua a la interfaz, no en la
           // misma cara radial: así el taladro atraviesa material real del cuerpo.
