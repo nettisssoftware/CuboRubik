@@ -58,7 +58,7 @@ describe("sistema magnético GAN", () => {
           .addScaledVector(edge.direction, sign * 0.45);
         const blueFront = cornerWorld.clone().add(corner.center)
           .addScaledVector(corner.direction, -sign * 0.015);
-        assert.ok(Math.abs(greenEnd.distanceTo(blueFront) - 0.01) < 1e-8);
+        assert.ok(Math.abs(greenEnd.distanceTo(blueFront) - 0.13) < 1e-8);
       }
     }
   });
@@ -68,6 +68,8 @@ describe("sistema magnético GAN", () => {
       for (const axis of [0, 1, 2] as const) {
         const placement = imanes.getCornerMagnetPlacement(p.home, axis);
         assert.ok(Math.abs(placement.center.distanceTo(placement.cavityCenter) - 0.01) < 1e-9);
+        const shellPoint = new Vector3(...p.home).multiplyScalar(1.03).add(placement.contactPoint);
+        assert.ok(Math.abs(shellPoint.length() - 1.26) < 1e-8);
         assert.ok(Math.abs(0.035 - imanes.CORNER_MAGNET_LENGTH / 2 - 0.02) < 1e-9);
         assert.ok(Math.abs(0.035 + imanes.CORNER_MAGNET_LENGTH / 2 - 0.05) < 1e-9);
       }
