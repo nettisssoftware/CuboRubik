@@ -9,6 +9,7 @@ import { ganRoll, type TileKind } from "./gan-skin";
 export const MAGNET_RADIUS = 0.06;
 export const EDGE_MAGNET_LENGTH = 0.90;
 export const EDGE_BORE_LENGTH = 0.94;
+export const EDGE_BORE_INSET = 0.02;
 export const CORNER_MAGNET_LENGTH = 0.03;
 export const CORNER_CAVITY_DEPTH = 0.05;
 export const MAGNET_RECESS = 0.02;
@@ -73,6 +74,11 @@ export function getEdgeMagnetPlacement(home: Vec3): MagneticPlacement {
   const p2 = worldCenter(negative).add(getCornerMagnetPlacement(negative, axis).contactPoint);
   const center = p1.add(p2).multiplyScalar(0.5).sub(edgeCenter);
   center.setComponent(axis, 0);
+  // El eje se mete 0.02 en el material desde el fondo de la concavidad GAN.
+  const boreFaceAxis = ((axis + 1) % 3) as Axis;
+  const materialSide = new Vector3(0, 1, 0)
+    .applyQuaternion(faceQuaternion(home, boreFaceAxis, "edge"));
+  center.addScaledVector(materialSide, EDGE_BORE_INSET);
   return { axis, center, direction: axisVector(axis) };
 }
 
