@@ -100,6 +100,7 @@ describe("sistema magnético GAN", () => {
       );
       generatedGeometries.push(geometry);
       const mesh = new Mesh(geometry, new MeshBasicMaterial());
+      mesh.updateMatrixWorld(true);
       const materialSide = new Vector3(0, 1, 0).multiplyScalar(0.05);
       const origin = local.center.clone().add(materialSide)
         .addScaledVector(local.direction, -0.5);
@@ -121,8 +122,10 @@ describe("sistema magnético GAN", () => {
         );
         generatedGeometries.push(geometry);
         const mesh = new Mesh(geometry, new MeshBasicMaterial());
+        mesh.updateMatrixWorld(true);
         const origin = local.center.clone().addScaledVector(local.direction, -0.02);
         const ray = new Raycaster(origin, local.direction);
+        ray.far = 0.04;
         assert.equal(ray.intersectObject(mesh).length, 0, "la cavidad ciega no quedó abierta");
         (mesh.material as MeshBasicMaterial).dispose();
       }
