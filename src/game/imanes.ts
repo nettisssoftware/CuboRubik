@@ -90,7 +90,8 @@ export function getCornerMagnetPlacement(home: Vec3, axis: Axis): CornerMagnetPl
   }
   const contactPoint = cornerSurfacePoint(home, axis);
   const inward = axisVector(axis, sign);
-  const center = contactPoint.clone().addScaledVector(inward, 0.035);
+  const magnetCenterDepth = MAGNET_RECESS + CORNER_MAGNET_LENGTH / 2;
+  const center = contactPoint.clone().addScaledVector(inward, magnetCenterDepth);
   const cavityCenter = contactPoint.clone().addScaledVector(inward, CORNER_CAVITY_DEPTH / 2);
   return { axis, center, contactPoint, cavityCenter, direction: inward };
 }
