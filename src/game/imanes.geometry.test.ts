@@ -5,7 +5,9 @@ import { createServer, type ViteDevServer } from "vite";
 
 let server: ViteDevServer;
 let imanes: any;
+let ganGeometries: any;
 let createSolved: () => Array<{ home: [number, number, number] }>;
+const generatedGeometries: import("three").BufferGeometry[] = [];
 
 describe("sistema magnético GAN", () => {
   before(async () => {
@@ -15,12 +17,16 @@ describe("sistema magnético GAN", () => {
       appType: "custom",
     });
     imanes = await server.ssrLoadModule("/src/game/imanes.ts");
+    const ganSkin = await server.ssrLoadModule("/src/game/gan-skin.ts");
+    ganGeometries = ganSkin.createGanGeometries();
     const cubeMath = await server.ssrLoadModule("/src/game/cube-math.ts");
     createSolved = cubeMath.createSolved;
   });
 
   after(async () => {
     await server?.close();
+    for (const geometry of generatedGeometries) geometry.dispose();
+    for (const geometry of ganGeometries?.all ?? []) geometry.dispose();
   });
 
   it("define 12 barras verdes, 24 imanes azules y 48 superficies visibles", () => {
@@ -73,6 +79,52 @@ describe("sistema magnético GAN", () => {
         assert.ok(Math.abs(shellPoint.length() - 1.26) < 1e-8);
         assert.ok(Math.abs(0.035 - imanes.CORNER_MAGNET_LENGTH / 2 - 0.02) < 1e-9);
         assert.ok(Math.abs(0.035 + imanes.CORNER_MAGNET_LENGTH / 2 - 0.05) < 1e-9);
+      }
+    }
+  });
+
+  it("perfora los 12 canales de arista y las 24 cavidades de esquina en los cuerpos GAN", () => {
+    const cubies = createSolved();
+    const edges = cubies.filter((p) => p.home.filter((v) => v !== 0).length === 2);
+    const corners = cubies.filter((p) => p.home.every((v) => v !== 0));
+
+    for (const piece of edges) {
+      const placement = imanes.getEdgeMagnetPlacement(piece.home);
+      const faceAxis = ((placement.axis + 1) % 3) as 0 | 1 | 2;
+      const local = imanes.toFaceLocal(
+        piece.home, faceAxis, "edge", placement.center, placement.direction,
+      );
+      const geometry = imanes.createMagneticBoreGeometry(
+        ganGeometries.body.edge, local.center, local.direction,
+        imanes.EDGE_BORE_LENGTH, "edge-test",
+      );
+      generatedGeometries.push(geometry);
+      const mesh = new Mesh(geometry, new MeshBasicMaterial());
+      const materialSide = new Vector3(0, 1, 0).multiplyScalar(0.05);
+      const origin = local.center.clone().add(materialSide)
+        .addScaledVector(local.direction, -0.5);
+      const ray = new Raycaster(origin, local.direction);
+      assert.equal(ray.intersectObject(mesh).length, 0, "el canal de arista no atraviesa el cuerpo");
+      (mesh.material as MeshBasicMaterial).dispose();
+    }
+
+    for (const piece of corners) {
+      for (const interfaceAxis of [0, 1, 2] as const) {
+        const placement = imanes.getCornerMagnetPlacement(piece.home, interfaceAxis);
+        const faceAxis = ((interfaceAxis + 1) % 3) as 0 | 1 | 2;
+        const local = imanes.toFaceLocal(
+          piece.home, faceAxis, "corner", placement.cavityCenter, placement.direction,
+        );
+        const geometry = imanes.createMagneticBoreGeometry(
+          ganGeometries.body.corner, local.center, local.direction,
+          imanes.CORNER_CAVITY_DEPTH, "corner-test",
+        );
+        generatedGeometries.push(geometry);
+        const mesh = new Mesh(geometry, new MeshBasicMaterial());
+        const origin = local.center.clone().addScaledVector(local.direction, -0.02);
+        const ray = new Raycaster(origin, local.direction);
+        assert.equal(ray.intersectObject(mesh).length, 0, "la cavidad ciega no quedó abierta");
+        (mesh.material as MeshBasicMaterial).dispose();
       }
     }
   });
