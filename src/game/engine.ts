@@ -1380,14 +1380,19 @@ export class CubeEngine {
           );
           this.geos.push(bodyGeometry);
         } else if (kind === "corner") {
-          const placement = getCornerMagnetPlacement(data.home, axis);
-          const local = toFaceLocal(data.home, axis, kind, placement.cavityCenter, placement.direction);
+          // La cavidad se corta en la cara contigua a la interfaz, no en la
+          // misma cara radial: así el taladro atraviesa material real del cuerpo.
+          const interfaceAxis = ((axis + 2) % 3) as Axis;
+          const placement = getCornerMagnetPlacement(data.home, interfaceAxis);
+          const local = toFaceLocal(
+            data.home, axis, kind, placement.cavityCenter, placement.direction,
+          );
           bodyGeometry = createMagneticBoreGeometry(
             gan.body.corner,
             local.center,
             local.direction,
             CORNER_CAVITY_DEPTH,
-            `corner-${id}-face-${axis}`,
+            `corner-${id}-interface-${interfaceAxis}`,
           );
           this.geos.push(bodyGeometry);
         }
