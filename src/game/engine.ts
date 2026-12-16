@@ -1332,6 +1332,40 @@ export class CubeEngine {
     this.mats.push(edgeMagnetMaterial, cornerMagnetMaterial);
     const magnetAxis = new Vector3(0, 1, 0);
 
+    // Las orientaciones GAN normalizan los marcos locales: basta con tres
+    // variantes CSG compartidas para cubrir las 12 aristas y las 24 esquinas.
+    const edgeTemplateHome: Vec3 = [1, 1, 0];
+    const edgeTemplatePlacement = getEdgeMagnetPlacement(edgeTemplateHome);
+    const edgeTemplateLocal = toFaceLocal(
+      edgeTemplateHome, 0, "edge",
+      edgeTemplatePlacement.center, edgeTemplatePlacement.direction,
+    );
+    const edgeBoredGeometry = createMagneticBoreGeometry(
+      gan.body.edge, edgeTemplateLocal.center, edgeTemplateLocal.direction,
+      EDGE_BORE_LENGTH, "edge-shared",
+    );
+
+    const cornerTemplateHome: Vec3 = [1, 1, 1];
+    const cornerAPlacement = getCornerMagnetPlacement(cornerTemplateHome, 0);
+    const cornerALocal = toFaceLocal(
+      cornerTemplateHome, 1, "corner",
+      cornerAPlacement.cavityCenter, cornerAPlacement.direction,
+    );
+    const cornerABoredGeometry = createMagneticBoreGeometry(
+      gan.body.corner, cornerALocal.center, cornerALocal.direction,
+      CORNER_CAVITY_DEPTH, "corner-a-shared",
+    );
+    const cornerBPlacement = getCornerMagnetPlacement(cornerTemplateHome, 1);
+    const cornerBLocal = toFaceLocal(
+      cornerTemplateHome, 2, "corner",
+      cornerBPlacement.cavityCenter, cornerBPlacement.direction,
+    );
+    const cornerBBoredGeometry = createMagneticBoreGeometry(
+      gan.body.corner, cornerBLocal.center, cornerBLocal.direction,
+      CORNER_CAVITY_DEPTH, "corner-b-shared",
+    );
+    this.geos.push(edgeBoredGeometry, cornerABoredGeometry, cornerBBoredGeometry);
+
     return createSolved().map((data, id) => {
       const mesh = new Group();
       mesh.userData.isCubie = true;
@@ -1370,36 +1404,19 @@ export class CubeEngine {
         let bodyGeometry = gan.body[kind];
         if (kind === "edge") {
           const placement = getEdgeMagnetPlacement(data.home);
-          // La barra atraviesa el volumen de una sola de las dos placas GAN;
-          // la otra no contiene material en ese eje y se conserva intacta.
+          // La barra atraviesa el volumen de una sola de las dos placas GAN.
           const boreFaceAxis = ((placement.axis + 1) % 3) as Axis;
-          if (axis === boreFaceAxis) {
-            const local = toFaceLocal(data.home, axis, kind, placement.center, placement.direction);
-            bodyGeometry = createMagneticBoreGeometry(
-              gan.body.edge,
-              local.center,
-              local.direction,
-              EDGE_BORE_LENGTH,
-              `edge-${id}-face-${axis}`,
-            );
-            this.geos.push(bodyGeometry);
-          }
+          if (axis === boreFaceAxis) bodyGeometry = edgeBoredGeometry;
         } else if (kind === "corner") {
-          // La cavidad se corta en la cara contigua a la interfaz, no en la
-          // misma cara radial: así el taladro atraviesa material real del cuerpo.
+          // Cada esquina distribuye sus tres cavidades entre sus tres caras.
           const interfaceAxis = ((axis + 2) % 3) as Axis;
           const placement = getCornerMagnetPlacement(data.home, interfaceAxis);
           const local = toFaceLocal(
             data.home, axis, kind, placement.cavityCenter, placement.direction,
           );
-          bodyGeometry = createMagneticBoreGeometry(
-            gan.body.corner,
-            local.center,
-            local.direction,
-            CORNER_CAVITY_DEPTH,
-            `corner-${id}-interface-${interfaceAxis}`,
-          );
-          this.geos.push(bodyGeometry);
+          bodyGeometry = local.center.x < local.center.y
+            ? cornerABoredGeometry
+            : cornerBBoredGeometry;
         }
         const body = new Mesh(bodyGeometry, plastic);
         body.position.z = 0;
