@@ -59,7 +59,7 @@ describe("sistema magnético GAN", () => {
           .addScaledVector(edge.direction, sign * 0.45);
         const blueFront = cornerWorld.clone().add(corner.center)
           .addScaledVector(corner.direction, -sign * 0.015);
-        assert.ok(Math.abs(greenEnd.distanceTo(blueFront) - Math.hypot(0.13, EDGE_BORE_INSET)) < 1e-8);
+        assert.ok(Math.abs(greenEnd.distanceTo(blueFront) - Math.hypot(0.13, imanes.EDGE_BORE_INSET)) < 1e-8);
       }
     }
   });
