@@ -3,12 +3,34 @@ import { after, before, describe, it } from "node:test";
 import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
 import { createServer, type ViteDevServer } from "vite";
 
+const EPSILON = 1e-6;
+const SPACING = 1.03;
+
 let server: ViteDevServer;
 let imanes: Record<string, any>;
 let gan: Record<string, any>;
 let createSolved: typeof import("./cube-math").createSolved;
 let shellRadius: number;
 let geometries: ReturnType<typeof import("./gan-skin").createGanGeometries>;
+
+function assertFiniteVector(vector: Vector3, label: string): void {
+  assert.ok(
+    [vector.x, vector.y, vector.z].every(Number.isFinite),
+    `${label}: contiene coordenadas no finitas`,
+  );
+}
+
+function assertVectorClose(
+  actual: Vector3,
+  expected: Vector3,
+  label: string,
+  epsilon = EPSILON,
+): void {
+  assert.ok(
+    actual.distanceTo(expected) < epsilon,
+    `${label}: esperado ${expected.toArray()}, recibido ${actual.toArray()}`,
+  );
+}
 
 describe("sistema magnético GAN", () => {
   before(async () => {
@@ -31,42 +53,98 @@ describe("sistema magnético GAN", () => {
     for (const geometry of geometries?.all ?? []) geometry.dispose();
   });
 
-  it("conserva las dimensiones pedidas y el radio del núcleo", () => {
+  it("mantiene sincronizadas las dimensiones maestras y el radio del núcleo", () => {
     assert.equal(shellRadius, 1.26);
     assert.equal(imanes.PIECE_WIDTH, 0.94);
     assert.equal(imanes.PIECE_DEPTH, 0.65);
     assert.equal(imanes.MAGNET_DIAMETER, 0.18);
     assert.equal(imanes.MAGNET_RADIUS, 0.09);
+    assert.equal(imanes.MAGNET_RADIUS * 2, imanes.MAGNET_DIAMETER);
     assert.equal(imanes.EDGE_MAGNET_LENGTH, 0.98);
     assert.equal(imanes.EDGE_BORE_LENGTH, 0.94);
+    assert.equal(imanes.EDGE_CUTTER_LENGTH, 1.044);
     assert.equal(imanes.CORNER_MAGNET_LENGTH, 0.03);
     assert.equal(imanes.CORNER_CAVITY_DEPTH, 0.05);
+    assert.equal(imanes.CORNER_CUTTER_LENGTH, 0.062);
     assert.equal(imanes.MAGNET_RECESS, 0.02);
-    assert.equal(geometries.body.edge.userData.masterRadius, 1.26);
-    assert.equal(geometries.magneticBody.edge.userData.masterRadius, 1.26);
+    assert.equal(geometries.body.edge.userData.masterRadius, shellRadius);
+    assert.equal(geometries.magneticBody.edge.userData.masterRadius, shellRadius);
     assert.equal(geometries.body.edge.userData.booleanOperation, "body-minus-master-sphere");
+    assert.equal(
+      geometries.magneticBody.edge.userData.magneticBore.radius,
+      imanes.MAGNET_RADIUS,
+    );
   });
 
-  it("genera 12 barras verdes y 24 imanes azules", () => {
+  it("genera 12 barras y 24 cavidades azules con posiciones y ejes válidos", () => {
     const cubies = createSolved();
     const edges = cubies.filter((piece) => piece.home.filter((value) => value !== 0).length === 2);
     const corners = cubies.filter((piece) => piece.home.every((value) => value !== 0));
+
     assert.equal(edges.length, 12);
     assert.equal(corners.length, 8);
-    assert.equal(edges.map((piece) => imanes.getEdgeMagnetPlacement(piece.home)).length, 12);
-    const blue = corners.reduce(
-      (count, piece) =>
-        count + ([0, 1, 2] as const).filter((axis) => piece.home[axis] !== 0).length,
-      0,
-    );
-    assert.equal(blue, 24);
+
+    for (const piece of edges) {
+      const missingAxis = piece.home.findIndex((value) => value === 0);
+      const placement = imanes.getEdgeMagnetPlacement(piece.home);
+      const local = imanes.toFaceLocal(
+        piece.home,
+        placement.faceAxis,
+        "edge",
+        placement.center,
+        placement.direction,
+      );
+
+      assert.equal(placement.axis, missingAxis);
+      assert.notEqual(piece.home[placement.faceAxis], 0);
+      assert.ok(Math.abs(placement.center.getComponent(missingAxis)) < EPSILON);
+      assertFiniteVector(placement.center, "centro de barra");
+      assertFiniteVector(placement.direction, "dirección de barra");
+      assert.ok(Math.abs(placement.direction.length() - 1) < EPSILON);
+      assert.ok(Math.abs(Math.abs(placement.direction.getComponent(missingAxis)) - 1) < EPSILON);
+      assert.ok(
+        Math.abs(placement.direction.getComponent((missingAxis + 1) % 3)) < EPSILON,
+      );
+      assert.ok(
+        Math.abs(placement.direction.getComponent((missingAxis + 2) % 3)) < EPSILON,
+      );
+      assertVectorClose(local.center, new Vector3(0, 0.32, -0.15), "barra en coordenadas locales");
+      assertVectorClose(local.direction, new Vector3(1, 0, 0), "eje local de la barra");
+    }
+
+    let blueCount = 0;
+    for (const piece of corners) {
+      for (const axis of [0, 1, 2] as const) {
+        const placement = imanes.getCornerMagnetPlacement(piece.home, axis);
+        const expectedDirection = new Vector3().setComponent(axis, piece.home[axis]);
+        const mouthDistance = imanes.EDGE_MAGNET_LENGTH / 2 + imanes.MAGNET_RECESS;
+
+        assert.equal(placement.axis, axis);
+        assert.equal(placement.faceAxis, (axis + 1) % 3);
+        assertVectorClose(placement.direction, expectedDirection, "dirección del imán azul");
+        assert.ok(
+          Math.abs(
+            placement.contactPoint.getComponent(axis) +
+              piece.home[axis] * mouthDistance,
+          ) < EPSILON,
+          "la boca azul debe quedar en el extremo lateral nominal",
+        );
+        assertFiniteVector(placement.center, "centro del imán azul");
+        assertFiniteVector(placement.cavityCenter, "centro de la cavidad azul");
+        assertFiniteVector(placement.contactPoint, "punto de contacto azul");
+        blueCount++;
+      }
+    }
+    assert.equal(blueCount, 24);
   });
 
-  it("alinea cada extremo verde con el imán azul de su esquina", () => {
-    const spacing = 1.03;
-    for (const piece of createSolved().filter(
+  it("enfrenta cada extremo verde con su imán azul, coaxialmente y con la separación prevista", () => {
+    const cubies = createSolved();
+    const edges = cubies.filter(
       (candidate) => candidate.home.filter((value) => value !== 0).length === 2,
-    )) {
+    );
+
+    for (const piece of edges) {
       const edge = imanes.getEdgeMagnetPlacement(piece.home);
       const edgeLocal = imanes.toFaceLocal(
         piece.home,
@@ -75,12 +153,12 @@ describe("sistema magnético GAN", () => {
         edge.center,
         edge.direction,
       );
-      assert.ok(
-        Math.abs(edgeLocal.center.y - 0.32) < 1e-6,
-        "arista: el imán debe quedar en el extremo exterior, opuesto al mordisco",
-      );
-      const edgeWorld = new Vector3(...piece.home).multiplyScalar(spacing).add(edge.center);
-      assert.ok(Math.abs(edge.center.getComponent(edge.axis)) < 1e-8);
+      const edgeWorld = new Vector3(...piece.home).multiplyScalar(SPACING).add(edge.center);
+      const along = new Vector3().setComponent(edge.axis, 1);
+
+      assert.ok(Math.abs(edgeLocal.center.y - 0.32) < EPSILON);
+      assert.ok(Math.abs(edge.direction.dot(along)) > 1 - EPSILON);
+
       for (const sign of [-1, 1] as const) {
         const cornerHome = [...piece.home] as [number, number, number];
         cornerHome[edge.axis] = sign;
@@ -92,14 +170,17 @@ describe("sistema magnético GAN", () => {
           corner.cavityCenter,
           corner.direction,
         );
-        const cornerWorld = new Vector3(...cornerHome).multiplyScalar(spacing).add(corner.center);
+        const cornerWorld = new Vector3(...cornerHome).multiplyScalar(SPACING).add(corner.center);
         const delta = cornerWorld.clone().sub(edgeWorld);
         const axial = delta.dot(edge.direction);
         const perpendicular = delta.addScaledVector(edge.direction, -axial).length();
-        assert.ok(perpendicular < 1e-6, `desvío lateral ${perpendicular}`);
-        assert.ok(Math.abs(Math.abs(corner.direction.dot(edge.direction)) - 1) < 1e-6);
-        const along = new Vector3();
-        along.setComponent(edge.axis, 1);
+
+        assert.ok(perpendicular < EPSILON, `desvío lateral entre centros: ${perpendicular}`);
+        assert.ok(Math.abs(Math.abs(corner.direction.dot(edge.direction)) - 1) < EPSILON);
+        assert.ok(Math.abs(cornerLocal.center.z - edgeLocal.center.z) < EPSILON);
+        assert.ok(Math.abs(cornerLocal.direction.z) < EPSILON);
+        assert.ok(Math.abs(cornerLocal.direction.length() - 1) < EPSILON);
+
         const greenEnd = edgeWorld
           .clone()
           .addScaledVector(along, sign * (imanes.EDGE_MAGNET_LENGTH / 2));
@@ -108,17 +189,21 @@ describe("sistema magnético GAN", () => {
           .addScaledVector(along, -sign * (imanes.CORNER_MAGNET_LENGTH / 2));
         const gap = blueFront.clone().sub(greenEnd);
         const gapAxial = Math.abs(gap.dot(edge.direction));
-        const gapPerp = gap.addScaledVector(edge.direction, -gap.dot(edge.direction)).length();
-        assert.ok(gapPerp < 1e-6);
+        const gapPerp = gap
+          .clone()
+          .addScaledVector(edge.direction, -gap.dot(edge.direction))
+          .length();
+
+        assert.ok(gapPerp < EPSILON, `los extremos no son coaxiales: ${gapPerp}`);
         assert.ok(
-          Math.abs(gapAxial - (spacing - imanes.EDGE_MAGNET_LENGTH)) < 1e-6,
-          `separación axial ${gapAxial}`,
+          Math.abs(gapAxial - (SPACING - imanes.EDGE_MAGNET_LENGTH)) < EPSILON,
+          `separación axial esperada ${SPACING - imanes.EDGE_MAGNET_LENGTH}, recibida ${gapAxial}`,
         );
       }
     }
   });
 
-  it("entierra el imán azul 0.02 y apoya su base en el fondo de 0.05", () => {
+  it("mantiene el retranqueo y la profundidad del imán azul con orientación correcta", () => {
     for (const piece of createSolved().filter((candidate) =>
       candidate.home.every((value) => value !== 0),
     )) {
@@ -130,16 +215,18 @@ describe("sistema magnético GAN", () => {
         const back = placement.center
           .clone()
           .addScaledVector(placement.direction, imanes.CORNER_MAGNET_LENGTH / 2);
-        assert.ok(Math.abs(front.distanceTo(placement.contactPoint) - imanes.MAGNET_RECESS) < 1e-8);
-        assert.ok(
-          Math.abs(back.distanceTo(placement.contactPoint) - imanes.CORNER_CAVITY_DEPTH) < 1e-8,
-        );
+        const frontProjection = front.clone().sub(placement.contactPoint).dot(placement.direction);
+        const backProjection = back.clone().sub(placement.contactPoint).dot(placement.direction);
+
+        assert.ok(Math.abs(placement.direction.length() - 1) < EPSILON);
+        assert.ok(Math.abs(frontProjection - imanes.MAGNET_RECESS) < EPSILON);
+        assert.ok(Math.abs(backProjection - imanes.CORNER_CAVITY_DEPTH) < EPSILON);
         assert.equal(placement.faceAxis, (axis + 1) % 3);
       }
     }
   });
 
-  it("abre las perforaciones con booleanas y reutiliza tres mallas", () => {
+  it("abre las perforaciones booleanas y conserva plástico fuera de ellas", () => {
     const edgeTemplate = imanes.getEdgeMagnetPlacement([1, 1, 0]);
     const edgeLocal = imanes.toFaceLocal(
       [1, 1, 0],
@@ -153,6 +240,7 @@ describe("sistema magnético GAN", () => {
     const bored = new Mesh(geometries.magneticBody.edge, new MeshBasicMaterial());
     bored.updateMatrixWorld(true);
     const origin = edgeLocal.center.clone().addScaledVector(edgeLocal.direction, -0.7);
+
     assert.ok(
       new Raycaster(origin, edgeLocal.direction).intersectObject(original).length > 0,
       "el canal no atraviesa plástico original",
@@ -169,7 +257,7 @@ describe("sistema magnético GAN", () => {
 
     const seen = new Set<string>();
     for (const piece of createSolved().filter((candidate) =>
-      candidate.home.every((v) => v !== 0),
+      candidate.home.every((value) => value !== 0),
     )) {
       for (const faceAxis of [0, 1, 2] as const) {
         const variant = imanes.cornerBodyVariant(piece.home, faceAxis);
@@ -188,6 +276,7 @@ describe("sistema magnético GAN", () => {
         mesh.updateMatrixWorld(true);
         const outside = local.center.clone().addScaledVector(local.direction, -0.2);
         const hits = new Raycaster(outside, local.direction, 0, 0.35).intersectObject(mesh);
+
         assert.equal(hits.length, 1, "la cavidad azul no es ciega");
         assert.ok(hits[0]!.distance > 0.05, "la boca azul sigue tapada");
         seen.add(variant);
