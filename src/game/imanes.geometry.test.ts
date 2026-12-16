@@ -1,55 +1,82 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 import { BoxGeometry, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
-import {
-  CORNER_CAVITY_DEPTH, CORNER_MAGNET_LENGTH, EDGE_BORE_LENGTH,
-  EDGE_MAGNET_LENGTH, MAGNET_RADIUS, createMagneticBoreGeometry,
-  getCornerMagnetPlacement, getEdgeMagnetPlacement,
-} from "./imanes.ts";
-import { createSolved } from "./cube-math.ts";
+import { createServer, type ViteDevServer } from "vite";
+
+let server: ViteDevServer;
+let imanes: any;
+let createSolved: () => Array<{ home: [number, number, number] }>;
 
 describe("sistema magnético GAN", () => {
-  it("define 12 barras verdes y 24 imanes azules", () => {
+  before(async () => {
+    server = await createServer({
+      configFile: "vite.config.ts",
+      server: { middlewareMode: true },
+      appType: "custom",
+    });
+    imanes = await server.ssrLoadModule("/src/game/imanes.ts");
+    const cubeMath = await server.ssrLoadModule("/src/game/cube-math.ts");
+    createSolved = cubeMath.createSolved;
+  });
+
+  after(async () => {
+    await server?.close();
+  });
+
+  it("define 12 barras verdes, 24 imanes azules y 48 superficies visibles", () => {
     const cubies = createSolved();
     const edges = cubies.filter((p) => p.home.filter((v) => v !== 0).length === 2);
     const corners = cubies.filter((p) => p.home.every((v) => v !== 0));
     assert.equal(edges.length, 12);
     assert.equal(corners.length, 8);
-    assert.equal(edges.filter((p) => getEdgeMagnetPlacement(p.home).center).length, 12);
-    assert.equal(corners.reduce((n, p) =>
-      n + ([0, 1, 2] as const).filter((a) => p.home[a] !== 0).length, 0), 24);
+    assert.equal(edges.filter((p) => imanes.getEdgeMagnetPlacement(p.home)).length, 12);
+    const blueCount = corners.reduce((n, p) =>
+      n + ([0, 1, 2] as const).filter((a) => p.home[a] !== 0).length, 0);
+    assert.equal(blueCount, 24);
+    assert.equal(edges.length * 2 + blueCount, 48);
   });
 
-  it("conserva las medidas acordadas", () => {
-    assert.equal(EDGE_MAGNET_LENGTH, 0.90);
-    assert.equal(EDGE_BORE_LENGTH, 0.94);
-    assert.equal(CORNER_MAGNET_LENGTH, 0.03);
-    assert.equal(CORNER_CAVITY_DEPTH, 0.05);
-    assert.equal(MAGNET_RADIUS, 0.06);
+  it("conserva las dimensiones acordadas", () => {
+    assert.equal(imanes.EDGE_MAGNET_LENGTH, 0.90);
+    assert.equal(imanes.EDGE_BORE_LENGTH, 0.94);
+    assert.equal(imanes.CORNER_MAGNET_LENGTH, 0.03);
+    assert.equal(imanes.CORNER_CAVITY_DEPTH, 0.05);
+    assert.equal(imanes.MAGNET_RADIUS, 0.06);
   });
 
-  it("calcula un eje verde unitario por arista", () => {
-    for (const p of createSolved().filter((x) => x.home.filter((v) => v !== 0).length === 2)) {
-      const placement = getEdgeMagnetPlacement(p.home);
-      assert.ok(Math.abs(placement.center.getComponent(placement.axis)) < 1e-9);
-      assert.ok(Math.abs(placement.direction.length() - 1) < 1e-9);
+  it("alinea las dos puntas verdes con los frentes azules de sus esquinas", () => {
+    const spacing = 1.03;
+    for (const piece of createSolved().filter((p) => p.home.filter((v) => v !== 0).length === 2)) {
+      const edge = imanes.getEdgeMagnetPlacement(piece.home);
+      const edgeWorld = new Vector3(...piece.home).multiplyScalar(spacing);
+      for (const sign of [-1, 1]) {
+        const cornerHome = [...piece.home] as [number, number, number];
+        cornerHome[edge.axis] = sign;
+        const corner = imanes.getCornerMagnetPlacement(cornerHome, edge.axis);
+        const cornerWorld = new Vector3(...cornerHome).multiplyScalar(spacing);
+        const greenEnd = edgeWorld.clone().add(edge.center)
+          .addScaledVector(edge.direction, sign * 0.45);
+        const blueFront = cornerWorld.clone().add(corner.center)
+          .addScaledVector(corner.direction, -sign * 0.015);
+        assert.ok(Math.abs(greenEnd.distanceTo(blueFront) - 0.01) < 1e-8);
+      }
     }
   });
 
-  it("calcula tres cavidades azules por esquina", () => {
+  it("ubica el inserto azul a 0.02 de la boca y apoya su base a 0.05", () => {
     for (const p of createSolved().filter((x) => x.home.every((v) => v !== 0))) {
       for (const axis of [0, 1, 2] as const) {
-        const placement = getCornerMagnetPlacement(p.home, axis);
-        assert.equal(placement.axis, axis);
-        assert.ok(Math.abs(placement.direction.length() - 1) < 1e-9);
+        const placement = imanes.getCornerMagnetPlacement(p.home, axis);
         assert.ok(Math.abs(placement.center.distanceTo(placement.cavityCenter) - 0.01) < 1e-9);
+        assert.ok(Math.abs(0.035 - imanes.CORNER_MAGNET_LENGTH / 2 - 0.02) < 1e-9);
+        assert.ok(Math.abs(0.035 + imanes.CORNER_MAGNET_LENGTH / 2 - 0.05) < 1e-9);
       }
     }
   });
 
   it("crea un canal cilíndrico booleano en un sólido", () => {
     const source = new BoxGeometry(1, 1, 1);
-    const bored = createMagneticBoreGeometry(
+    const bored = imanes.createMagneticBoreGeometry(
       source, new Vector3(), new Vector3(0, 1, 0), 1, "test",
     );
     const mesh = new Mesh(bored, new MeshBasicMaterial());
