@@ -60,14 +60,14 @@ describe("sistema magnético GAN", () => {
     assert.equal(imanes.MAGNET_DIAMETER, 0.25);
     assert.equal(imanes.MAGNET_RADIUS, 0.125);
     assert.equal(imanes.MAGNET_RADIUS * 2, imanes.MAGNET_DIAMETER);
-    assert.equal(imanes.MAGNET_STICKER_CLEARANCE, 0.05);
-    assert.equal(imanes.EDGE_MAGNET_LENGTH, 0.98);
+    assert.equal(imanes.MAGNET_STICKER_CLEARANCE, 0.10);
+    assert.equal(imanes.EDGE_MAGNET_LENGTH, 1.02);
     assert.equal(imanes.EDGE_BORE_LENGTH, 0.94);
     assert.equal(imanes.EDGE_CUTTER_LENGTH, 1.044);
     assert.equal(imanes.CORNER_MAGNET_LENGTH, 0.03);
     assert.equal(imanes.CORNER_CAVITY_DEPTH, 0.05);
     assert.equal(imanes.CORNER_CUTTER_LENGTH, 0.062);
-    assert.equal(imanes.MAGNET_RECESS, 0.02);
+    assert.equal(imanes.MAGNET_RECESS, 0);
     assert.equal(geometries.body.edge.userData.masterRadius, shellRadius);
     assert.equal(geometries.magneticBody.edge.userData.masterRadius, shellRadius);
     assert.equal(geometries.body.edge.userData.booleanOperation, "body-minus-master-sphere");
@@ -115,7 +115,7 @@ describe("sistema magnético GAN", () => {
       );
       assertVectorClose(
         local.center,
-        new Vector3(0, 0.215, -0.215),
+        new Vector3(0, 0.265, -0.265),
         "barra en coordenadas locales",
       );
       geometries.sticker.edge.computeBoundingBox();
@@ -173,7 +173,11 @@ describe("sistema magnético GAN", () => {
       const edgeWorld = new Vector3(...piece.home).multiplyScalar(SPACING).add(edge.center);
       const along = new Vector3().setComponent(edge.axis, 1);
 
-      assert.ok(Math.abs(edgeLocal.center.y - 0.215) < EPSILON);
+      assert.ok(Math.abs(edgeLocal.center.y - 0.265) < EPSILON);
+      assert.ok(
+        Math.abs(imanes.EDGE_MAGNET_LENGTH / 2 - (imanes.PIECE_WIDTH / 2 + 0.04)) < EPSILON,
+        "los extremos de la barra verde deben quedar al ras de la boca lateral real",
+      );
       assert.ok(Math.abs(Math.abs(edgeLocal.center.y) - Math.abs(edgeLocal.center.z)) < EPSILON,
         "la barra debe quedar en la bisectriz lateral local de 45°");
       assert.ok(Math.abs(edge.direction.dot(along)) > 1 - EPSILON);
@@ -222,7 +226,7 @@ describe("sistema magnético GAN", () => {
     }
   });
 
-  it("mantiene el retranqueo y la profundidad del imán azul con orientación correcta", () => {
+  it("mantiene el imán azul al ras y la profundidad de su cavidad con orientación correcta", () => {
     for (const piece of createSolved().filter((candidate) =>
       candidate.home.every((value) => value !== 0),
     )) {
@@ -253,7 +257,7 @@ describe("sistema magnético GAN", () => {
         const backProjection = back.clone().sub(placement.contactPoint).dot(placement.direction);
 
         assert.ok(Math.abs(placement.direction.length() - 1) < EPSILON);
-        assert.ok(Math.abs(frontProjection - imanes.MAGNET_RECESS) < EPSILON);
+        assert.ok(Math.abs(frontProjection) < EPSILON, "el frente del imán azul debe quedar al ras de la boca");
         assert.ok(Math.abs(backProjection - imanes.CORNER_CAVITY_DEPTH) < EPSILON);
         assert.equal(placement.faceAxis, (axis + 1) % 3);
       }

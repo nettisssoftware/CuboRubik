@@ -17,21 +17,22 @@ export const PIECE_WIDTH = 0.94;
 export const PIECE_DEPTH = 0.65;
 export const MAGNET_DIAMETER = 0.25;
 export const MAGNET_RADIUS = MAGNET_DIAMETER / 2;
-/** Separación radial mínima entre la boca de la cavidad y el reverso del sticker. */
-export const MAGNET_STICKER_CLEARANCE = 0.05;
+/** Separación radial entre la boca de la cavidad y el reverso del sticker. */
+export const MAGNET_STICKER_CLEARANCE = 0.10;
 /** Plano posterior real del sticker: extrudeSticker usa bevelThickness = 0.04. */
 const STICKER_BACK_Z = -0.04;
 export const EDGE_BORE_LENGTH = PIECE_WIDTH;
 export const CORNER_MAGNET_LENGTH = 0.03;
 export const CORNER_CAVITY_DEPTH = 0.05;
-export const MAGNET_RECESS = 0.02;
+/** El frente de cada imán queda al ras de la boca de su cavidad. */
+export const MAGNET_RECESS = 0;
 /** El bisel de gan-skin (bevelSize) empuja la boca real 0.04 más allá de la lateral nominal. */
 const BEVEL_LIP = 0.04;
 const NOMINAL_HALF = PIECE_WIDTH / 2;
 const LATERAL_HALF = NOMINAL_HALF + BEVEL_LIP;
 const CSG_EPSILON = 0.012;
 
-/** Caras verdes a 0.02 de la boca real (±0.51), no de la lateral nominal, para que el neón asome en la junta. */
+/** Caras verdes al ras de la boca real (±0.51), no de la lateral nominal. */
 export const EDGE_MAGNET_LENGTH = (LATERAL_HALF - MAGNET_RECESS) * 2;
 
 export const EDGE_CUTTER_LENGTH = EDGE_BORE_LENGTH + BEVEL_LIP * 2 + CSG_EPSILON * 2;
