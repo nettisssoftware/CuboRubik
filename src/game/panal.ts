@@ -32,6 +32,12 @@ export function panalHeight(x: number, y: number): number {
   return -PANAL_DEPTH * (1 - smooth);
 }
 
+/** Rugosidad física del molde: fondo rugoso y cresta lisa. */
+export function panalRoughnessAt(x: number, y: number): number {
+  const pit = (panalHeight(x, y) + PANAL_DEPTH) / PANAL_DEPTH;
+  return 0.44 - 0.28 * pit;
+}
+
 function createPanalCanvases(): { normal: HTMLCanvasElement; roughness: HTMLCanvasElement } {
   const resolution = 512;
   const normalCanvas = document.createElement("canvas");
@@ -61,8 +67,7 @@ function createPanalCanvases(): { normal: HTMLCanvasElement; roughness: HTMLCanv
       normalImage.data[offset + 1] = Math.round((ny / length) * 127.5 + 127.5);
       normalImage.data[offset + 2] = Math.round((nz / length) * 127.5 + 127.5);
       normalImage.data[offset + 3] = 255;
-      const pit = (panalHeight(x, y) + PANAL_DEPTH) / PANAL_DEPTH;
-      const rough = Math.round((0.16 + 0.28 * pit) * 255);
+      const rough = Math.round(panalRoughnessAt(x, y) * 255);
       roughnessImage.data[offset] = rough;
       roughnessImage.data[offset + 1] = rough;
       roughnessImage.data[offset + 2] = rough;
@@ -72,6 +77,20 @@ function createPanalCanvases(): { normal: HTMLCanvasElement; roughness: HTMLCanv
   normalCtx.putImageData(normalImage, 0, 0);
   roughnessCtx.putImageData(roughnessImage, 0, 0);
   return { normal: normalCanvas, roughness: roughnessCanvas };
+}
+
+function replaceShaderChunk(
+  source: string,
+  chunk: string,
+  replacement: string,
+  stage: "vertex" | "fragment",
+): string {
+  if (!source.includes(chunk)) {
+    throw new Error(
+      `[GAN Panal] No se encontró el bloque ${chunk} en el shader ${stage} de Three.js.`,
+    );
+  }
+  return source.replace(chunk, replacement);
 }
 
 function repeatTexture(canvas: HTMLCanvasElement): CanvasTexture {
@@ -100,28 +119,38 @@ export function createPanalMaterial(): {
     clearcoatRoughness: 0.14,
     envMapIntensity: 1.2,
   });
-  material.customProgramCacheKey = () => "gan-panal";
+  material.customProgramCacheKey = () => "gan-panal-v2";
   material.onBeforeCompile = (shader) => {
     shader.uniforms.panalNormalMap = { value: normalMap };
     shader.uniforms.panalRoughnessMap = { value: roughnessMap };
     shader.uniforms.panalTile = { value: new Vector2(PANAL_TILE_W, PANAL_TILE_H) };
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        "#include <common>",
-        "#include <common>\nvarying vec3 vPanalPos;\nvarying vec3 vPanalNormal;",
-      )
-      .replace(
-        "#include <beginnormal_vertex>",
-        "#include <beginnormal_vertex>\nvPanalNormal = objectNormal;",
-      )
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPanalPos = position;");
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "#include <common>",
-        `#include <common>
+    shader.vertexShader = replaceShaderChunk(
+      shader.vertexShader,
+      "#include <common>",
+      "#include <common>\nvarying vec3 vPanalPos;\nvarying vec3 vPanalNormal;",
+      "vertex",
+    );
+    shader.vertexShader = replaceShaderChunk(
+      shader.vertexShader,
+      "#include <beginnormal_vertex>",
+      "#include <beginnormal_vertex>\nvPanalNormal = objectNormal;",
+      "vertex",
+    );
+    shader.vertexShader = replaceShaderChunk(
+      shader.vertexShader,
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\nvPanalPos = position;",
+      "vertex",
+    );
+
+    shader.fragmentShader = replaceShaderChunk(
+      shader.fragmentShader,
+      "#include <common>",
+      `#include <common>
 uniform sampler2D panalNormalMap;
 uniform sampler2D panalRoughnessMap;
 uniform vec2 panalTile;
+uniform mat3 normalMatrix;
 varying vec3 vPanalPos;
 varying vec3 vPanalNormal;
 
@@ -153,18 +182,24 @@ float panalRoughness(vec3 pos, vec3 n) {
   float roughZ = texture2D(panalRoughnessMap, pos.xy / panalTile).g;
   return roughX * weight.x + roughY * weight.y + roughZ * weight.z;
 }`,
-      )
-      .replace(
-        "#include <roughnessmap_fragment>",
-        "float roughnessFactor = panalRoughness(vPanalPos, vPanalNormal);",
-      )
-      .replace(
-        "#include <normal_fragment_maps>",
-        `#include <normal_fragment_maps>
+      "fragment",
+    );
+    shader.fragmentShader = replaceShaderChunk(
+      shader.fragmentShader,
+      "#include <roughnessmap_fragment>",
+      "float roughnessFactor = roughness * panalRoughness(vPanalPos, vPanalNormal);",
+      "fragment",
+    );
+    shader.fragmentShader = replaceShaderChunk(
+      shader.fragmentShader,
+      "#include <normal_fragment_maps>",
+      `#include <normal_fragment_maps>
 	vec3 panalObjectNormal = panalNormal(vPanalPos, vPanalNormal);
+	// Three.js actualiza normalMatrix para cada objeto y la carga como uniforme.
 	normal = normalize(normalMatrix * panalObjectNormal);
 	nonPerturbedNormal = normal;`,
-      );
+      "fragment",
+    );
   };
   return { material, textures: [normalMap, roughnessMap] };
 }
