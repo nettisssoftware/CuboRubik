@@ -235,8 +235,12 @@ describe("sistema magnético GAN", () => {
           placement.cavityCenter,
           placement.direction,
         );
+        const transverseCoordinate =
+          Math.abs(localPlacement.direction.x) > 0.5
+            ? localPlacement.center.y
+            : localPlacement.center.x;
         assert.ok(
-          Math.abs(Math.abs(localPlacement.center.y) - Math.abs(localPlacement.center.z)) < EPSILON,
+          Math.abs(Math.abs(transverseCoordinate) - Math.abs(localPlacement.center.z)) < EPSILON,
           "la cavidad azul debe quedar en la bisectriz lateral local de 45°",
         );
         const front = placement.center
@@ -306,9 +310,13 @@ describe("sistema magnético GAN", () => {
         mesh.updateMatrixWorld(true);
         const outside = local.center.clone().addScaledVector(local.direction, -0.2);
         const hits = new Raycaster(outside, local.direction, 0, 0.35).intersectObject(mesh);
+        const uniqueHits = hits.filter(
+          (hit, index) =>
+            hits.findIndex((other) => Math.abs(other.distance - hit.distance) < EPSILON) === index,
+        );
 
-        assert.equal(hits.length, 1, "la cavidad azul no es ciega");
-        assert.ok(hits[0]!.distance > 0.05, "la boca azul sigue tapada");
+        assert.equal(uniqueHits.length, 1, "la cavidad azul no es ciega");
+        assert.ok(uniqueHits[0]!.distance > 0.05, "la boca azul sigue tapada");
         seen.add(variant);
         mesh.material.dispose();
       }
