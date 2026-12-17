@@ -43,14 +43,16 @@ const CORNER_CAVITY_ALONG = (CORNER_CAVITY_OUTER + CORNER_CAVITY_INNER) / 2;
 const CORNER_MAGNET_ALONG = CORNER_MOUTH - MAGNET_RECESS - CORNER_MAGNET_LENGTH / 2;
 
 /**
- * Lleva el canal al extremo exterior de la placa (+Y local), opuesto al mordisco
- * cóncavo (-Y). Los extremos de la barra quedan así en las uniones con las
- * esquinas; z conserva la holgura radial de 0.02 respecto al reverso del sticker.
+ * Sitúa el centro del canal sobre la bisectriz de 45° del plano lateral local
+ * YZ: |Y| = |Z|. Solo se desplaza el centro; el eje de la barra permanece intacto.
+ * Z conserva la holgura radial maestra respecto al reverso del sticker.
  */
+const EDGE_CHANNEL_Z =
+  STICKER_BACK_Z - MAGNET_STICKER_CLEARANCE - MAGNET_RADIUS;
 const EDGE_CHANNEL_LOCAL = new Vector3(
   0,
-  0.32,
-  STICKER_BACK_Z - MAGNET_STICKER_CLEARANCE - MAGNET_RADIUS,
+  Math.abs(EDGE_CHANNEL_Z),
+  EDGE_CHANNEL_Z,
 );
 
 export type MagneticPlacement = {

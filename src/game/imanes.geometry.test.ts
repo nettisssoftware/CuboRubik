@@ -115,7 +115,7 @@ describe("sistema magnético GAN", () => {
       );
       assertVectorClose(
         local.center,
-        new Vector3(0, 0.32, -0.215),
+        new Vector3(0, 0.215, -0.215),
         "barra en coordenadas locales",
       );
       geometries.sticker.edge.computeBoundingBox();
@@ -173,7 +173,9 @@ describe("sistema magnético GAN", () => {
       const edgeWorld = new Vector3(...piece.home).multiplyScalar(SPACING).add(edge.center);
       const along = new Vector3().setComponent(edge.axis, 1);
 
-      assert.ok(Math.abs(edgeLocal.center.y - 0.32) < EPSILON);
+      assert.ok(Math.abs(edgeLocal.center.y - 0.215) < EPSILON);
+      assert.ok(Math.abs(Math.abs(edgeLocal.center.y) - Math.abs(edgeLocal.center.z)) < EPSILON,
+        "la barra debe quedar en la bisectriz lateral local de 45°");
       assert.ok(Math.abs(edge.direction.dot(along)) > 1 - EPSILON);
 
       for (const sign of [-1, 1] as const) {
@@ -226,6 +228,17 @@ describe("sistema magnético GAN", () => {
     )) {
       for (const axis of [0, 1, 2] as const) {
         const placement = imanes.getCornerMagnetPlacement(piece.home, axis);
+        const localPlacement = imanes.toFaceLocal(
+          piece.home,
+          placement.faceAxis,
+          "corner",
+          placement.cavityCenter,
+          placement.direction,
+        );
+        assert.ok(
+          Math.abs(Math.abs(localPlacement.center.y) - Math.abs(localPlacement.center.z)) < EPSILON,
+          "la cavidad azul debe quedar en la bisectriz lateral local de 45°",
+        );
         const front = placement.center
           .clone()
           .addScaledVector(placement.direction, -imanes.CORNER_MAGNET_LENGTH / 2);
