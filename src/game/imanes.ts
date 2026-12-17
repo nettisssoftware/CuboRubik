@@ -18,12 +18,13 @@ export const PIECE_DEPTH = 0.65;
 export const MAGNET_DIAMETER = 0.25;
 export const MAGNET_RADIUS = MAGNET_DIAMETER / 2;
 /** Separación radial entre la boca de la cavidad y el reverso del sticker. */
-export const MAGNET_STICKER_CLEARANCE = 0.10;
+export const MAGNET_STICKER_CLEARANCE = 0.1;
 /** Plano posterior real del sticker: extrudeSticker usa bevelThickness = 0.04. */
 const STICKER_BACK_Z = -0.04;
 export const EDGE_BORE_LENGTH = PIECE_WIDTH;
-export const CORNER_MAGNET_LENGTH = 0.03;
 export const CORNER_CAVITY_DEPTH = 0.05;
+/** El cilindro azul ocupa toda la cavidad y queda al ras de la boca. */
+export const CORNER_MAGNET_LENGTH = CORNER_CAVITY_DEPTH;
 /** El frente de cada imán queda al ras de la boca de su cavidad. */
 export const MAGNET_RECESS = 0;
 /** El bisel de gan-skin (bevelSize) empuja la boca real 0.04 más allá de la lateral nominal. */
@@ -32,7 +33,7 @@ const NOMINAL_HALF = PIECE_WIDTH / 2;
 const LATERAL_HALF = NOMINAL_HALF + BEVEL_LIP;
 const CSG_EPSILON = 0.012;
 
-/** Caras verdes al ras de la boca real (±0.51), no de la lateral nominal. */
+/** La barra verde ocupa el canal de boca a boca y queda al ras en los dos laterales. */
 export const EDGE_MAGNET_LENGTH = (LATERAL_HALF - MAGNET_RECESS) * 2;
 
 export const EDGE_CUTTER_LENGTH = EDGE_BORE_LENGTH + BEVEL_LIP * 2 + CSG_EPSILON * 2;
@@ -48,13 +49,8 @@ const CORNER_MAGNET_ALONG = CORNER_MOUTH - MAGNET_RECESS - CORNER_MAGNET_LENGTH 
  * YZ: |Y| = |Z|. Solo se desplaza el centro; el eje de la barra permanece intacto.
  * Z conserva la holgura radial maestra respecto al reverso del sticker.
  */
-const EDGE_CHANNEL_Z =
-  STICKER_BACK_Z - MAGNET_STICKER_CLEARANCE - MAGNET_RADIUS;
-const EDGE_CHANNEL_LOCAL = new Vector3(
-  0,
-  Math.abs(EDGE_CHANNEL_Z),
-  EDGE_CHANNEL_Z,
-);
+const EDGE_CHANNEL_Z = STICKER_BACK_Z - MAGNET_STICKER_CLEARANCE - MAGNET_RADIUS;
+const EDGE_CHANNEL_LOCAL = new Vector3(0, Math.abs(EDGE_CHANNEL_Z), EDGE_CHANNEL_Z);
 
 export type MagneticPlacement = {
   axis: Axis;

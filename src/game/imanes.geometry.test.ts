@@ -32,6 +32,33 @@ function assertVectorClose(
   );
 }
 
+function assertExactBisector(center: Vector3, direction: Vector3, label: string): void {
+  const axis = direction.clone().normalize();
+  const offset = center.clone().addScaledVector(axis, -center.dot(axis));
+  const lateralAxes = [0, 1, 2].filter((index) => Math.abs(axis.getComponent(index)) < 0.5);
+  assert.equal(lateralAxes.length, 2, `${label}: el eje no coincide con un eje local`);
+  const first = new Vector3().setComponent(
+    lateralAxes[0]!,
+    Math.sign(offset.getComponent(lateralAxes[0]!)) || 1,
+  );
+  const second = new Vector3().setComponent(
+    lateralAxes[1]!,
+    Math.sign(offset.getComponent(lateralAxes[1]!)) || 1,
+  );
+  assert.ok(
+    Math.abs(first.angleTo(second) - Math.PI / 2) < EPSILON,
+    `${label}: los ejes del lateral no están a 90°`,
+  );
+  assert.ok(
+    Math.abs(first.angleTo(offset) - Math.PI / 4) < EPSILON,
+    `${label}: ángulo ${first.angleTo(offset)} rad, se esperaba π/4`,
+  );
+  assert.ok(
+    Math.abs(second.angleTo(offset) - Math.PI / 4) < EPSILON,
+    `${label}: ángulo ${second.angleTo(offset)} rad, se esperaba π/4`,
+  );
+}
+
 describe("sistema magnético GAN", () => {
   before(async () => {
     server = await createServer({
@@ -60,22 +87,20 @@ describe("sistema magnético GAN", () => {
     assert.equal(imanes.MAGNET_DIAMETER, 0.25);
     assert.equal(imanes.MAGNET_RADIUS, 0.125);
     assert.equal(imanes.MAGNET_RADIUS * 2, imanes.MAGNET_DIAMETER);
-    assert.equal(imanes.MAGNET_STICKER_CLEARANCE, 0.10);
+    assert.equal(imanes.MAGNET_STICKER_CLEARANCE, 0.1);
     assert.equal(imanes.EDGE_MAGNET_LENGTH, 1.02);
     assert.equal(imanes.EDGE_BORE_LENGTH, 0.94);
     assert.equal(imanes.EDGE_CUTTER_LENGTH, 1.044);
-    assert.equal(imanes.CORNER_MAGNET_LENGTH, 0.03);
+    assert.equal(imanes.CORNER_MAGNET_LENGTH, 0.05);
+    assert.equal(imanes.CORNER_MAGNET_LENGTH, imanes.CORNER_CAVITY_DEPTH);
     assert.equal(imanes.CORNER_CAVITY_DEPTH, 0.05);
     assert.equal(imanes.CORNER_CUTTER_LENGTH, 0.062);
     assert.equal(imanes.MAGNET_RECESS, 0);
     assert.equal(geometries.body.edge.userData.masterRadius, shellRadius);
     assert.equal(geometries.magneticBody.edge.userData.masterRadius, shellRadius);
     assert.equal(geometries.body.edge.userData.booleanOperation, "body-minus-master-sphere");
-    assert.equal(
-      geometries.magneticBody.edge.userData.magneticBore.radius,
-      imanes.MAGNET_RADIUS,
-    );
-    const magnetGeometry = imanes.createMagnetGeometry(0.03);
+    assert.equal(geometries.magneticBody.edge.userData.magneticBore.radius, imanes.MAGNET_RADIUS);
+    const magnetGeometry = imanes.createMagnetGeometry(imanes.CORNER_MAGNET_LENGTH);
     assert.equal(magnetGeometry.parameters.radiusTop, 0.125);
     assert.equal(magnetGeometry.parameters.radiusBottom, 0.125);
     magnetGeometry.dispose();
@@ -107,12 +132,8 @@ describe("sistema magnético GAN", () => {
       assertFiniteVector(placement.direction, "dirección de barra");
       assert.ok(Math.abs(placement.direction.length() - 1) < EPSILON);
       assert.ok(Math.abs(Math.abs(placement.direction.getComponent(missingAxis)) - 1) < EPSILON);
-      assert.ok(
-        Math.abs(placement.direction.getComponent((missingAxis + 1) % 3)) < EPSILON,
-      );
-      assert.ok(
-        Math.abs(placement.direction.getComponent((missingAxis + 2) % 3)) < EPSILON,
-      );
+      assert.ok(Math.abs(placement.direction.getComponent((missingAxis + 1) % 3)) < EPSILON);
+      assert.ok(Math.abs(placement.direction.getComponent((missingAxis + 2) % 3)) < EPSILON);
       assertVectorClose(
         local.center,
         new Vector3(0, 0.265, -0.265),
@@ -120,8 +141,7 @@ describe("sistema magnético GAN", () => {
       );
       geometries.sticker.edge.computeBoundingBox();
       const stickerBounds = geometries.sticker.edge.boundingBox!;
-      const stickerGap =
-        stickerBounds.min.z - (local.center.z + imanes.MAGNET_RADIUS);
+      const stickerGap = stickerBounds.min.z - (local.center.z + imanes.MAGNET_RADIUS);
       assert.ok(
         Math.abs(stickerGap - imanes.MAGNET_STICKER_CLEARANCE) < EPSILON,
         `separación cavidad-sticker esperada ${imanes.MAGNET_STICKER_CLEARANCE}, recibida ${stickerGap}`,
@@ -140,10 +160,8 @@ describe("sistema magnético GAN", () => {
         assert.equal(placement.faceAxis, (axis + 1) % 3);
         assertVectorClose(placement.direction, expectedDirection, "dirección del imán azul");
         assert.ok(
-          Math.abs(
-            placement.contactPoint.getComponent(axis) +
-              piece.home[axis] * mouthDistance,
-          ) < EPSILON,
+          Math.abs(placement.contactPoint.getComponent(axis) + piece.home[axis] * mouthDistance) <
+            EPSILON,
           "la boca azul debe quedar en el extremo lateral nominal",
         );
         assertFiniteVector(placement.center, "centro del imán azul");
@@ -178,8 +196,10 @@ describe("sistema magnético GAN", () => {
         Math.abs(imanes.EDGE_MAGNET_LENGTH / 2 - (imanes.PIECE_WIDTH / 2 + 0.04)) < EPSILON,
         "los extremos de la barra verde deben quedar al ras de la boca lateral real",
       );
-      assert.ok(Math.abs(Math.abs(edgeLocal.center.y) - Math.abs(edgeLocal.center.z)) < EPSILON,
-        "la barra debe quedar en la bisectriz lateral local de 45°");
+      assert.ok(
+        Math.abs(Math.abs(edgeLocal.center.y) - Math.abs(edgeLocal.center.z)) < EPSILON,
+        "la barra debe quedar en la bisectriz lateral local de 45°",
+      );
       assert.ok(Math.abs(edge.direction.dot(along)) > 1 - EPSILON);
 
       for (const sign of [-1, 1] as const) {
@@ -257,9 +277,65 @@ describe("sistema magnético GAN", () => {
         const backProjection = back.clone().sub(placement.contactPoint).dot(placement.direction);
 
         assert.ok(Math.abs(placement.direction.length() - 1) < EPSILON);
-        assert.ok(Math.abs(frontProjection) < EPSILON, "el frente del imán azul debe quedar al ras de la boca");
+        assert.ok(
+          Math.abs(frontProjection) < EPSILON,
+          "el frente del imán azul debe quedar al ras de la boca",
+        );
         assert.ok(Math.abs(backProjection - imanes.CORNER_CAVITY_DEPTH) < EPSILON);
         assert.equal(placement.faceAxis, (axis + 1) % 3);
+      }
+    }
+  });
+
+  it("coloca cavidades y cilindros a 45° exactos de los ejes locales del lateral", () => {
+    const cubies = createSolved();
+    for (const piece of cubies.filter(
+      (candidate) => candidate.home.filter((value) => value !== 0).length === 2,
+    )) {
+      const edge = imanes.getEdgeMagnetPlacement(piece.home);
+      const edgeLocal = imanes.toFaceLocal(
+        piece.home,
+        edge.faceAxis,
+        "edge",
+        edge.center,
+        edge.direction,
+      );
+      assertExactBisector(
+        edgeLocal.center,
+        edgeLocal.direction,
+        `cavidad y cilindro verde ${piece.home}`,
+      );
+    }
+
+    for (const piece of cubies.filter((candidate) =>
+      candidate.home.every((value) => value !== 0),
+    )) {
+      for (const axis of [0, 1, 2] as const) {
+        const placement = imanes.getCornerMagnetPlacement(piece.home, axis);
+        const magnetLocal = imanes.toFaceLocal(
+          piece.home,
+          placement.faceAxis,
+          "corner",
+          placement.center,
+          placement.direction,
+        );
+        const cavityLocal = imanes.toFaceLocal(
+          piece.home,
+          placement.faceAxis,
+          "corner",
+          placement.cavityCenter,
+          placement.direction,
+        );
+        assertExactBisector(
+          magnetLocal.center,
+          magnetLocal.direction,
+          `cilindro azul ${piece.home} eje ${axis}`,
+        );
+        assertExactBisector(
+          cavityLocal.center,
+          cavityLocal.direction,
+          `cavidad azul ${piece.home} eje ${axis}`,
+        );
       }
     }
   });
