@@ -17,14 +17,17 @@ export const PIECE_WIDTH = 0.94;
 export const PIECE_DEPTH = 0.65;
 export const MAGNET_DIAMETER = 0.25;
 export const MAGNET_RADIUS = MAGNET_DIAMETER / 2;
+/** El cilindro no toca la pared ni el fondo: 0.01 de holgura. Una unidad no cabe en una boca de 0.25. */
+export const MAGNET_WALL_GAP = 0.01;
+export const MAGNET_CYLINDER_RADIUS = MAGNET_RADIUS - MAGNET_WALL_GAP;
 /** Separación radial entre la boca de la cavidad y el reverso del sticker. */
 export const MAGNET_STICKER_CLEARANCE = 0.1;
 /** Plano posterior real del sticker: extrudeSticker usa bevelThickness = 0.04. */
 const STICKER_BACK_Z = -0.04;
 export const EDGE_BORE_LENGTH = PIECE_WIDTH;
 export const CORNER_CAVITY_DEPTH = 0.05;
-/** El cilindro azul ocupa toda la cavidad y queda al ras de la boca. */
-export const CORNER_MAGNET_LENGTH = CORNER_CAVITY_DEPTH;
+/** La cara visible sigue al ras; el fondo queda a MAGNET_WALL_GAP de la pared interior. */
+export const CORNER_MAGNET_LENGTH = CORNER_CAVITY_DEPTH - MAGNET_WALL_GAP;
 /** El frente de cada imán queda al ras de la boca de su cavidad. */
 export const MAGNET_RECESS = 0;
 /** El bisel de gan-skin (bevelSize) empuja la boca real 0.04 más allá de la lateral nominal. */
@@ -234,7 +237,7 @@ function boreCornerVariant(
 }
 
 export function createMagnetGeometry(length: number): CylinderGeometry {
-  return new CylinderGeometry(MAGNET_RADIUS, MAGNET_RADIUS, length, 32, 1, false);
+  return new CylinderGeometry(MAGNET_CYLINDER_RADIUS, MAGNET_CYLINDER_RADIUS, length, 32, 1, false);
 }
 
 /** Hierro barnizado con neón fuerte. El emisivo alto hace visible el disco dentro de la junta. */
@@ -250,8 +253,5 @@ export function createMagnetMaterial(role: "edge" | "corner"): MeshPhysicalMater
     clearcoat: 1,
     clearcoatRoughness: 0.04,
     envMapIntensity: 1.15,
-    polygonOffset: true,
-    polygonOffsetFactor: -4,
-    polygonOffsetUnits: -4,
   });
 }

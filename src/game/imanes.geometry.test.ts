@@ -87,12 +87,14 @@ describe("sistema magnético GAN", () => {
     assert.equal(imanes.MAGNET_DIAMETER, 0.25);
     assert.equal(imanes.MAGNET_RADIUS, 0.125);
     assert.equal(imanes.MAGNET_RADIUS * 2, imanes.MAGNET_DIAMETER);
+    assert.equal(imanes.MAGNET_WALL_GAP, 0.01);
+    assert.equal(imanes.MAGNET_CYLINDER_RADIUS, 0.115);
     assert.equal(imanes.MAGNET_STICKER_CLEARANCE, 0.1);
     assert.equal(imanes.EDGE_MAGNET_LENGTH, 1.02);
     assert.equal(imanes.EDGE_BORE_LENGTH, 0.94);
     assert.equal(imanes.EDGE_CUTTER_LENGTH, 1.044);
-    assert.equal(imanes.CORNER_MAGNET_LENGTH, 0.05);
-    assert.equal(imanes.CORNER_MAGNET_LENGTH, imanes.CORNER_CAVITY_DEPTH);
+    assert.equal(imanes.CORNER_MAGNET_LENGTH, 0.04);
+    assert.equal(imanes.CORNER_MAGNET_LENGTH, imanes.CORNER_CAVITY_DEPTH - imanes.MAGNET_WALL_GAP);
     assert.equal(imanes.CORNER_CAVITY_DEPTH, 0.05);
     assert.equal(imanes.CORNER_CUTTER_LENGTH, 0.062);
     assert.equal(imanes.MAGNET_RECESS, 0);
@@ -101,8 +103,8 @@ describe("sistema magnético GAN", () => {
     assert.equal(geometries.body.edge.userData.booleanOperation, "body-minus-master-sphere");
     assert.equal(geometries.magneticBody.edge.userData.magneticBore.radius, imanes.MAGNET_RADIUS);
     const magnetGeometry = imanes.createMagnetGeometry(imanes.CORNER_MAGNET_LENGTH);
-    assert.equal(magnetGeometry.parameters.radiusTop, 0.125);
-    assert.equal(magnetGeometry.parameters.radiusBottom, 0.125);
+    assert.equal(magnetGeometry.parameters.radiusTop, 0.115);
+    assert.equal(magnetGeometry.parameters.radiusBottom, 0.115);
     magnetGeometry.dispose();
   });
 
@@ -281,7 +283,7 @@ describe("sistema magnético GAN", () => {
           Math.abs(frontProjection) < EPSILON,
           "el frente del imán azul debe quedar al ras de la boca",
         );
-        assert.ok(Math.abs(backProjection - imanes.CORNER_CAVITY_DEPTH) < EPSILON);
+        assert.ok(Math.abs(backProjection - imanes.CORNER_MAGNET_LENGTH) < EPSILON);
         assert.equal(placement.faceAxis, (axis + 1) % 3);
       }
     }
