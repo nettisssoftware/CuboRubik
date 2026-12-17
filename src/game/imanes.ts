@@ -26,17 +26,18 @@ export const MAGNET_STICKER_CLEARANCE = 0.1;
 const STICKER_BACK_Z = -0.04;
 export const EDGE_BORE_LENGTH = PIECE_WIDTH;
 export const CORNER_CAVITY_DEPTH = 0.05;
-/** La cara visible sigue al ras; el fondo queda a MAGNET_WALL_GAP de la pared interior. */
+/** La cara visible sale 0.004 de la boca. El fondo sigue sin tocar la pared interior. */
 export const CORNER_MAGNET_LENGTH = CORNER_CAVITY_DEPTH - MAGNET_WALL_GAP;
-/** El frente de cada imán queda al ras de la boca de su cavidad. */
-export const MAGNET_RECESS = 0;
+/** Negativo: la tapa queda delante del plástico, no en el mismo plano. */
+export const MAGNET_PROTRUSION = 0.004;
+export const MAGNET_RECESS = -MAGNET_PROTRUSION;
 /** El bisel de gan-skin (bevelSize) empuja la boca real 0.04 más allá de la lateral nominal. */
 const BEVEL_LIP = 0.04;
 const NOMINAL_HALF = PIECE_WIDTH / 2;
 const LATERAL_HALF = NOMINAL_HALF + BEVEL_LIP;
 const CSG_EPSILON = 0.012;
 
-/** La barra verde ocupa el canal de boca a boca y queda al ras en los dos laterales. */
+/** La barra verde sale 0.004 por cada boca y no llega al imán de enfrente. */
 export const EDGE_MAGNET_LENGTH = (LATERAL_HALF - MAGNET_RECESS) * 2;
 
 export const EDGE_CUTTER_LENGTH = EDGE_BORE_LENGTH + BEVEL_LIP * 2 + CSG_EPSILON * 2;

@@ -90,14 +90,15 @@ describe("sistema magnético GAN", () => {
     assert.equal(imanes.MAGNET_WALL_GAP, 0.01);
     assert.equal(imanes.MAGNET_CYLINDER_RADIUS, 0.115);
     assert.equal(imanes.MAGNET_STICKER_CLEARANCE, 0.1);
-    assert.equal(imanes.EDGE_MAGNET_LENGTH, 1.02);
+    assert.equal(imanes.EDGE_MAGNET_LENGTH, 1.028);
     assert.equal(imanes.EDGE_BORE_LENGTH, 0.94);
     assert.equal(imanes.EDGE_CUTTER_LENGTH, 1.044);
     assert.equal(imanes.CORNER_MAGNET_LENGTH, 0.04);
     assert.equal(imanes.CORNER_MAGNET_LENGTH, imanes.CORNER_CAVITY_DEPTH - imanes.MAGNET_WALL_GAP);
     assert.equal(imanes.CORNER_CAVITY_DEPTH, 0.05);
     assert.equal(imanes.CORNER_CUTTER_LENGTH, 0.062);
-    assert.equal(imanes.MAGNET_RECESS, 0);
+    assert.equal(imanes.MAGNET_PROTRUSION, 0.004);
+    assert.equal(imanes.MAGNET_RECESS, -0.004);
     assert.equal(geometries.body.edge.userData.masterRadius, shellRadius);
     assert.equal(geometries.magneticBody.edge.userData.masterRadius, shellRadius);
     assert.equal(geometries.body.edge.userData.booleanOperation, "body-minus-master-sphere");
@@ -195,8 +196,11 @@ describe("sistema magnético GAN", () => {
 
       assert.ok(Math.abs(edgeLocal.center.y - 0.265) < EPSILON);
       assert.ok(
-        Math.abs(imanes.EDGE_MAGNET_LENGTH / 2 - (imanes.PIECE_WIDTH / 2 + 0.04)) < EPSILON,
-        "los extremos de la barra verde deben quedar al ras de la boca lateral real",
+        Math.abs(
+          imanes.EDGE_MAGNET_LENGTH / 2 -
+            (imanes.PIECE_WIDTH / 2 + 0.04 + imanes.MAGNET_PROTRUSION),
+        ) < EPSILON,
+        "los extremos de la barra verde deben salir 0.004 de la boca lateral",
       );
       assert.ok(
         Math.abs(Math.abs(edgeLocal.center.y) - Math.abs(edgeLocal.center.z)) < EPSILON,
@@ -248,7 +252,7 @@ describe("sistema magnético GAN", () => {
     }
   });
 
-  it("mantiene el imán azul al ras y la profundidad de su cavidad con orientación correcta", () => {
+  it("adelanta la cara visible 0.004 sin tocar el fondo ni el imán de enfrente", () => {
     for (const piece of createSolved().filter((candidate) =>
       candidate.home.every((value) => value !== 0),
     )) {
@@ -280,10 +284,12 @@ describe("sistema magnético GAN", () => {
 
         assert.ok(Math.abs(placement.direction.length() - 1) < EPSILON);
         assert.ok(
-          Math.abs(frontProjection) < EPSILON,
-          "el frente del imán azul debe quedar al ras de la boca",
+          Math.abs(frontProjection - imanes.MAGNET_RECESS) < EPSILON,
+          "la cara visible debe salir 0.004 por delante de la boca",
         );
-        assert.ok(Math.abs(backProjection - imanes.CORNER_MAGNET_LENGTH) < EPSILON);
+        assert.ok(
+          Math.abs(backProjection - (imanes.CORNER_MAGNET_LENGTH + imanes.MAGNET_RECESS)) < EPSILON,
+        );
         assert.equal(placement.faceAxis, (axis + 1) % 3);
       }
     }
