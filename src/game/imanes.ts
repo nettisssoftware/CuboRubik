@@ -241,18 +241,18 @@ export function createMagnetGeometry(length: number): CylinderGeometry {
   return new CylinderGeometry(MAGNET_CYLINDER_RADIUS, MAGNET_CYLINDER_RADIUS, length, 32, 1, false);
 }
 
-/** Hierro barnizado con neón fuerte. El emisivo alto hace visible el disco dentro de la junta. */
+/** Metal sólido barnizado: verde para aristas y azul para esquinas, sin emisión neón. */
 export function createMagnetMaterial(role: "edge" | "corner"): MeshPhysicalMaterial {
   const edge = role === "edge";
-  const neon = edge ? "#39ff14" : "#2f7bff";
+  const solidColor = edge ? "#168A45" : "#2459A6";
   return new MeshPhysicalMaterial({
-    color: neon,
-    emissive: neon,
-    emissiveIntensity: 3.6,
-    metalness: 0.42,
-    roughness: 0.18,
-    clearcoat: 1,
-    clearcoatRoughness: 0.04,
-    envMapIntensity: 1.15,
+    color: solidColor,
+    emissive: "#000000",
+    emissiveIntensity: 0,
+    metalness: 0.88,
+    roughness: 0.24,
+    clearcoat: 0.55,
+    clearcoatRoughness: 0.18,
+    envMapIntensity: 1.35,
   });
 }

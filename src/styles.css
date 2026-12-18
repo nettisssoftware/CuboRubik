@@ -310,9 +310,9 @@
 /* Controles independientes para posicionamiento y zoom de cámara. */
 .camera-controls {
   position: absolute;
-  left: max(1rem, env(safe-area-inset-left));
-  right: max(1rem, env(safe-area-inset-right));
-  bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 4.4rem);
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
   z-index: 6;
   display: flex;
   align-items: center;
@@ -322,7 +322,7 @@
 .camera-zoom {
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 10px;
   pointer-events: auto;
 }
 .camera-pad {
@@ -338,7 +338,7 @@
   place-items: center;
   padding: 0;
   border: 1px solid rgba(255,255,255,0.42);
-  border-radius: 0.85rem;
+  border-radius: 0;
   background: rgba(24, 28, 36, 0.34);
   color: rgba(255,255,255,0.94);
   box-shadow: 0 2px 9px rgba(0,0,0,0.12);
@@ -360,7 +360,7 @@
 .camera-zoom .camera-control-btn {
   width: 2.8rem;
   height: 2.8rem;
-  border-radius: 50%;
+  border-radius: 0;
 }
 .camera-up { position: absolute; top: 0; left: 50%; transform: translateX(-50%); }
 .camera-down { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); }
@@ -371,11 +371,38 @@
 
 @media (max-width: 420px) {
   .camera-controls {
-    left: 0.7rem;
-    right: 0.7rem;
-    bottom: calc(max(0.7rem, env(safe-area-inset-bottom)) + 4.15rem);
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
   }
   .camera-pad { width: 7.4rem; height: 7.4rem; }
   .camera-control-btn { width: 2.35rem; height: 2.35rem; }
   .camera-zoom .camera-control-btn { width: 2.55rem; height: 2.55rem; }
+}
+
+
+/* Loader opaco mientras se inicializa el primer frame del simulador. */
+.scene-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background: #ffffff;
+  color: #111111;
+}
+.scene-loader-spinner {
+  display: block;
+  width: 42px;
+  height: 42px;
+  border: 4px solid #e6e6e6;
+  border-top-color: #222222;
+  border-radius: 50%;
+  animation: scene-loader-spin 0.8s linear infinite;
+}
+@keyframes scene-loader-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-loader-spinner { animation-duration: 1.8s; }
 }

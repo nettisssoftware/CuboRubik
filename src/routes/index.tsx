@@ -16,6 +16,7 @@ function Home() {
   const [phase, setPhase] = useState<Phase>("ready");
   const [hint, setHint] = useState(true);
   const [Stage, setStage] = useState<StageComponent | null>(null);
+  const [sceneReady, setSceneReady] = useState(false);
   const api = useRef<CubeApi | null>(null);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
@@ -151,6 +152,7 @@ function Home() {
         {Stage && isLoaded ? <Stage
           settings={settings}
           onSaveState={handleSaveState}
+          onReady={() => setSceneReady(true)}
           onPhase={handlePhase}
           onFirstMove={handleFirstMove}
           onValidStartMove={handleValidStartMove}
@@ -165,6 +167,11 @@ function Home() {
           }}
         /> : null}
       </div>
+      {!sceneReady ? (
+        <div className="scene-loader" role="status" aria-label="Cargando simulador">
+          <span className="scene-loader-spinner" aria-hidden="true" />
+        </div>
+      ) : null}
       <div className="camera-controls" aria-label="Controles de cámara y zoom">
         <div className="camera-zoom" aria-label="Zoom">
           <button type="button" className="camera-control-btn " aria-label="Acercar" title="Acercar"

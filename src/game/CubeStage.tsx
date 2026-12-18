@@ -11,6 +11,7 @@ type Props = {
   onApi: (api: CubeApi) => void;
   settings: GameSettings;
   onSaveState: (state: any) => void;
+  onReady: () => void;
 };
 
 function Scene(props: Props) {
@@ -18,6 +19,8 @@ function Scene(props: Props) {
   const propsRef = useRef(props);
   propsRef.current = props;
   const engineRef = useRef<CubeEngine | null>(null);
+  const readyRafRef = useRef<number | null>(null);
+  const readyNotifiedRef = useRef(false);
 
   useEffect(() => {
     const engine = new CubeEngine({
@@ -77,6 +80,8 @@ function Scene(props: Props) {
       window.removeEventListener("pointercancel", cancel);
       element.removeEventListener("contextmenu", preventMenu);
       element.removeEventListener("touchmove", preventTouchScroll);
+      if (readyRafRef.current !== null) cancelAnimationFrame(readyRafRef.current);
+      readyRafRef.current = null;
       engine.dispose();
       engineRef.current = null;
     };
@@ -103,6 +108,16 @@ function Scene(props: Props) {
     if (!engine) return;
     engine.setViewport(size.width, size.height);
     engine.tick(dt);
+    // El overlay se retira después de que al menos un frame del cubo ya se dibujó.
+    if (!readyNotifiedRef.current && readyRafRef.current === null) {
+      readyRafRef.current = requestAnimationFrame(() => {
+        readyRafRef.current = null;
+        if (engineRef.current && !readyNotifiedRef.current) {
+          readyNotifiedRef.current = true;
+          propsRef.current.onReady();
+        }
+      });
+    }
   });
   return null;
 }
