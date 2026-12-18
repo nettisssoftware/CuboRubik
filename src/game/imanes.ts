@@ -5,11 +5,11 @@ import {
   MeshPhysicalMaterial,
   Quaternion,
   Vector3,
-} from "three";
-import { Brush, Evaluator, SUBTRACTION } from "three-bvh-csg";
-import type { Axis, Vec3 } from "./cube-math";
-import { ganRoll, type TileKind } from "./gan-skin";
-import { FACE_OFFSET, SHELL_RADIUS } from "./nucleo-cube";
+} from 'three';
+import { Brush, Evaluator, SUBTRACTION } from 'three-bvh-csg';
+import type { Axis, Vec3 } from './cube-math';
+import { ganRoll, type TileKind } from './gan-skin';
+import { FACE_OFFSET, SHELL_RADIUS } from './nucleo-cube';
 
 /** Ancho nominal de la silueta GAN (SIZE en gan-skin). */
 export const PIECE_WIDTH = 0.94;
@@ -37,7 +37,7 @@ const NOMINAL_HALF = PIECE_WIDTH / 2;
 const LATERAL_HALF = NOMINAL_HALF + BEVEL_LIP;
 const CSG_EPSILON = 0.012;
 
-/** La barra verde sale 0.004 por cada boca y no llega al imán de enfrente. */
+/** La barra Rosa sale 0.004 por cada boca y no llega al imán de enfrente. */
 export const EDGE_MAGNET_LENGTH = (LATERAL_HALF - MAGNET_RECESS) * 2;
 
 export const EDGE_CUTTER_LENGTH = EDGE_BORE_LENGTH + BEVEL_LIP * 2 + CSG_EPSILON * 2;
@@ -85,12 +85,12 @@ function faceQuaternion(home: Vec3, axis: Axis, kind: TileKind): Quaternion {
   return orientation.multiply(roll);
 }
 
-/** Una barra verde por arista, alojada en una sola de las dos placas GAN. */
+/** Una barra Rosa por arista, alojada en una sola de las dos placas GAN. */
 export function getEdgeMagnetPlacement(home: Vec3): MagneticPlacement {
   const axis = ([0, 1, 2] as Axis[]).find((candidate) => home[candidate] === 0);
-  if (axis === undefined) throw new Error("La pieza indicada no es una arista.");
+  if (axis === undefined) throw new Error('La pieza indicada no es una arista.');
   const faceAxis = ((axis + 1) % 3) as Axis;
-  const rotation = faceQuaternion(home, faceAxis, "edge");
+  const rotation = faceQuaternion(home, faceAxis, 'edge');
   const center = EDGE_CHANNEL_LOCAL.clone()
     .applyQuaternion(rotation)
     .add(axisVector(faceAxis, home[faceAxis] * FACE_OFFSET));
@@ -100,12 +100,12 @@ export function getEdgeMagnetPlacement(home: Vec3): MagneticPlacement {
 
 /**
  * Un imán azul por arista vecina. Comparte eje, altura y diámetro con la barra
- * verde de esa arista; la boca queda en la lateral real de la placa.
+ * Rosa de esa arista; la boca queda en la lateral real de la placa.
  */
 export function getCornerMagnetPlacement(home: Vec3, interfaceAxis: Axis): CornerMagnetPlacement {
   const sign = home[interfaceAxis];
   if (sign === 0 || home.filter((value) => value !== 0).length !== 3) {
-    throw new Error("La pieza indicada no es una esquina o el eje no es válido.");
+    throw new Error('La pieza indicada no es una esquina o el eje no es válido.');
   }
   const edgeHome = [...home] as Vec3;
   edgeHome[interfaceAxis] = 0;
@@ -142,11 +142,11 @@ export function toFaceLocal(
 }
 
 /** "a" perfora en X local y "b" en Y local: cubren las 24 cavidades con dos mallas. */
-export function cornerBodyVariant(home: Vec3, faceAxis: Axis): "a" | "b" {
+export function cornerBodyVariant(home: Vec3, faceAxis: Axis): 'a' | 'b' {
   const interfaceAxis = ((faceAxis + 2) % 3) as Axis;
   const placement = getCornerMagnetPlacement(home, interfaceAxis);
-  const local = toFaceLocal(home, faceAxis, "corner", placement.cavityCenter, placement.direction);
-  return Math.abs(local.center.x) >= Math.abs(local.center.y) ? "a" : "b";
+  const local = toFaceLocal(home, faceAxis, 'corner', placement.cavityCenter, placement.direction);
+  return Math.abs(local.center.x) >= Math.abs(local.center.y) ? 'a' : 'b';
 }
 
 /** Sustrae un cilindro del cuerpo: la perforación es geometría, no un decal. */
@@ -183,7 +183,7 @@ export function createMagneticBoreGeometry(
       direction: direction.clone().normalize().toArray(),
       length,
       radius: MAGNET_RADIUS,
-      booleanOperation: "body-minus-magnetic-cylinder",
+      booleanOperation: 'body-minus-magnetic-cylinder',
     },
   };
   bodyBrush.geometry.dispose();
@@ -200,7 +200,7 @@ export function createIntegratedMagneticBodies(
   const edgeLocal = toFaceLocal(
     edgeHome,
     edgePlacement.faceAxis,
-    "edge",
+    'edge',
     edgePlacement.center,
     edgePlacement.direction,
   );
@@ -209,13 +209,13 @@ export function createIntegratedMagneticBodies(
     edgeLocal.center,
     edgeLocal.direction,
     EDGE_CUTTER_LENGTH,
-    "edge",
+    'edge',
   );
 
   const cornerAHome: Vec3 = [-1, 1, 1];
   const cornerBHome: Vec3 = [1, 1, 1];
-  const cornerA = boreCornerVariant(cornerBody, cornerAHome, 0, "corner-a");
-  const cornerB = boreCornerVariant(cornerBody, cornerBHome, 0, "corner-b");
+  const cornerA = boreCornerVariant(cornerBody, cornerAHome, 0, 'corner-a');
+  const cornerB = boreCornerVariant(cornerBody, cornerBHome, 0, 'corner-b');
   return { edge, cornerA, cornerB };
 }
 
@@ -227,7 +227,7 @@ function boreCornerVariant(
 ): BufferGeometry {
   const interfaceAxis = ((faceAxis + 2) % 3) as Axis;
   const placement = getCornerMagnetPlacement(home, interfaceAxis);
-  const local = toFaceLocal(home, faceAxis, "corner", placement.cavityCenter, placement.direction);
+  const local = toFaceLocal(home, faceAxis, 'corner', placement.cavityCenter, placement.direction);
   return createMagneticBoreGeometry(
     cornerBody,
     local.center,
@@ -241,18 +241,19 @@ export function createMagnetGeometry(length: number): CylinderGeometry {
   return new CylinderGeometry(MAGNET_CYLINDER_RADIUS, MAGNET_CYLINDER_RADIUS, length, 32, 1, false);
 }
 
-/** Metal sólido barnizado: verde para aristas y azul para esquinas, sin emisión neón. */
-export function createMagnetMaterial(role: "edge" | "corner"): MeshPhysicalMaterial {
-  const edge = role === "edge";
-  const solidColor = edge ? "#168A45" : "#2459A6";
+/** Metal sólido barnizado: Rosa para aristas y azul para esquinas, sin emisión neón. */
+export function createMagnetMaterial(role: 'edge' | 'corner'): MeshPhysicalMaterial {
+  const edge = role === 'edge';
+  const solidColor = edge ? '#fb3dff' : '#4b95ff';
   return new MeshPhysicalMaterial({
     color: solidColor,
-    emissive: "#000000",
+    emissive: '#000000',
+    ior: 1.5,
     emissiveIntensity: 0,
-    metalness: 0.88,
-    roughness: 0.24,
+    metalness: 0.04,
+    roughness: 0.18,
     clearcoat: 0.55,
     clearcoatRoughness: 0.18,
-    envMapIntensity: 1.35,
+    envMapIntensity: 0.84,
   });
 }
