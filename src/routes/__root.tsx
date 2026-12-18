@@ -14,6 +14,7 @@ export const Route = createRootRoute({
 
       // --- Verificación de Google Search Console ---
       { name: "google-site-verification", content: "xRImWB36n4cetSWfSfIgP-2oqJcJFhIFDdia3jlOaVA" },
+      { name: "google-site-verification", content: "boFkzsqMLed2ZzfrSTQOd9BmHU4cqnyNHkxG_kFYe3M" },
       
       // --- SEO Básico ---
       { title: APP_NAME },
