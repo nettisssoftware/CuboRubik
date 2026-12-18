@@ -257,6 +257,16 @@ input:checked + .slider.round:before {
   color: var(--ui-muted);
   font-size: 1.35rem;
 }
+.legal-settings-link .github-link-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ui-text);
+  font-size: 0.92rem;
+}
+.legal-settings-link .github-link-content svg {
+  flex-shrink: 0;
+}
 
 /* Identidad de marca al pie de configuración */
 .settings-brand-footer {
