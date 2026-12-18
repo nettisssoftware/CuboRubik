@@ -6,13 +6,13 @@ import {
   Shape,
   SphereGeometry,
   Vector3,
-} from "three";
-import type { Axis, Vec3 } from "./cube-math";
-import { CUBE_SPACING, FACE_OFFSET, SHELL_RADIUS } from "./nucleo-cube";
-import { Brush, Evaluator, SUBTRACTION } from "three-bvh-csg";
-import { createIntegratedMagneticBodies } from "./imanes";
+} from 'three';
+import type { Axis, Vec3 } from './cube-math';
+import { CUBE_SPACING, FACE_OFFSET, SHELL_RADIUS } from './nucleo-cube';
+import { Brush, Evaluator, SUBTRACTION } from 'three-bvh-csg';
+import { createIntegratedMagneticBodies } from './imanes';
 
-export type TileKind = "center" | "edge" | "corner";
+export type TileKind = 'center' | 'edge' | 'corner';
 
 export type GanGeos = {
   body: Record<TileKind, BufferGeometry>;
@@ -46,9 +46,9 @@ export function createGanGeometries(): GanGeos {
   const loopCorner = roundRect(SIZE, CORNER_RADIUS, CORNER_RADIUS, CORNER_RADIUS, CORNER_RADIUS);
 
   const body = {
-    center: extrudeBodyWithCavity(loopCenter, DEPTH, "center"),
-    edge: extrudeBodyWithCavity(loopEdge, DEPTH, "edge"),
-    corner: extrudeBodyWithCavity(loopCorner, DEPTH, "corner"),
+    center: extrudeBodyWithCavity(loopCenter, DEPTH, 'center'),
+    edge: extrudeBodyWithCavity(loopEdge, DEPTH, 'edge'),
+    corner: extrudeBodyWithCavity(loopCorner, DEPTH, 'corner'),
   };
   const sticker = {
     center: extrudeSticker(loopCenter),
@@ -92,7 +92,7 @@ function roundRect(a: number, rTL: number, rTR: number, rBR: number, rBL: number
   push(loop, -half, -half + rBL);
   arc(loop, -half + rBL, -half + rBL, rBL, Math.PI, Math.PI * 1.5, steps);
   return cleanPolygon(loop);
-}
+};
 
 // Cuadrado con un mordisco cóncavo en el lado que mira hacia el centro (-Y local)
 function edgeBulge(a: number, sag: number): Pt[] {
@@ -116,7 +116,7 @@ function edgeBulge(a: number, sag: number): Pt[] {
   push(loop, -half, half - cornerRadius);
 
   return cleanPolygon(loop);
-}
+};
 
 // --- CUERPO EXTERIOR ---
 
@@ -146,8 +146,8 @@ function extrudeBody(loop: Pt[], depth: number): ExtrudeGeometry {
 // --- CAVIDAD ESFÉRICA INTEGRADA EN EL CUERPO ---
 function cavityAnchor(kind: TileKind): Vector3 {
   const z = -(CUBE_SPACING + FACE_OFFSET);
-  if (kind === "center") return new Vector3(0, 0, z);
-  if (kind === "edge") return new Vector3(0, -CUBE_SPACING, z);
+  if (kind === 'center') return new Vector3(0, 0, z);
+  if (kind === 'edge') return new Vector3(0, -CUBE_SPACING, z);
   return new Vector3(CUBE_SPACING, CUBE_SPACING, z);
 }
 
@@ -173,7 +173,7 @@ function extrudeBodyWithCavity(loop: Pt[], depth: number, kind: TileKind): Buffe
     kind,
     masterRadius: SHELL_RADIUS,
     cavityCenter: center.toArray(),
-    booleanOperation: "body-minus-master-sphere",
+    booleanOperation: 'body-minus-master-sphere',
   };
 
   base.dispose();
@@ -195,7 +195,7 @@ function cleanPolygon(loop: Pt[]): Pt[] {
     if (Math.hypot(first[0] - last[0], first[1] - last[1]) <= 1e-9) result.pop();
   }
   return result;
-}
+};
 
 // --- STICKERS ---
 
@@ -205,7 +205,7 @@ function extrudeSticker(loop: Pt[]): ExtrudeGeometry {
     depth: 0.04,
     bevelEnabled: true,
     bevelThickness: 0.04,
-    bevelSize: 0.04,
+    bevelSize: 0.05,
     bevelSegments: 2,
     curveSegments: 4,
   });
@@ -216,34 +216,34 @@ function extrudeSticker(loop: Pt[]): ExtrudeGeometry {
 // --- ORIENTACIÓN ---
 
 const LX: Record<string, Vector3> = {
-  "2+": new Vector3(1, 0, 0),
-  "2-": new Vector3(-1, 0, 0),
-  "1+": new Vector3(1, 0, 0),
-  "1-": new Vector3(1, 0, 0),
-  "0+": new Vector3(0, 0, -1),
-  "0-": new Vector3(0, 0, 1),
+  '2+': new Vector3(1, 0, 0),
+  '2-': new Vector3(-1, 0, 0),
+  '1+': new Vector3(1, 0, 0),
+  '1-': new Vector3(1, 0, 0),
+  '0+': new Vector3(0, 0, -1),
+  '0-': new Vector3(0, 0, 1),
 };
 const LY: Record<string, Vector3> = {
-  "2+": new Vector3(0, 1, 0),
-  "2-": new Vector3(0, 1, 0),
-  "1+": new Vector3(0, 0, -1),
-  "1-": new Vector3(0, 0, 1),
-  "0+": new Vector3(0, 1, 0),
-  "0-": new Vector3(0, 1, 0),
+  '2+': new Vector3(0, 1, 0),
+  '2-': new Vector3(0, 1, 0),
+  '1+': new Vector3(0, 0, -1),
+  '1-': new Vector3(0, 0, 1),
+  '0+': new Vector3(0, 1, 0),
+  '0-': new Vector3(0, 1, 0),
 };
 
 function faceAxes(axis: Axis, sign: number): [Vector3, Vector3] {
-  const key = `${axis}${sign > 0 ? "+" : "-"}`;
+  const key = `${axis}${sign > 0 ? '+' : '-'}`;
   return [LX[key]!, LY[key]!];
-}
+};
 
 // Calcula la rotación necesaria para que el mordisco mire hacia el centro
 export function ganRoll(home: Vec3, axis: Axis, kind: TileKind): number {
-  if (kind === "center") return 0;
+  if (kind === 'center') return 0;
   const sign = home[axis];
   const [lx, ly] = faceAxes(axis, sign);
 
-  if (kind === "edge") {
+  if (kind === 'edge') {
     let radial: Axis = 0;
     for (const a of [0, 1, 2] as Axis[]) {
       if (a !== axis && home[a] !== 0) radial = a;

@@ -5,7 +5,7 @@ import {
   MeshPhysicalMaterial,
   SphereGeometry,
   type Material,
-} from "three";
+} from 'three';
 
 /**
  * Núcleo esférico integral.
@@ -53,11 +53,11 @@ export function createNucleoCore(): NucleoBuild {
   const materials: Material[] = [];
   const group = new Group();
 
-  group.name = "nucleo-esferico";
+  group.name = 'nucleo-esferico';
   group.userData.isNucleo = true;
 
   const coreMaterial = new MeshPhysicalMaterial({
-    color: "#4f0000",
+    color: '#4f0000',
     roughness: 0.24,
     metalness: 0.12,
     clearcoat: 0.9,
@@ -70,7 +70,7 @@ export function createNucleoCore(): NucleoBuild {
   geometries.push(sphereGeometry);
 
   const sphere = new Mesh(sphereGeometry, coreMaterial);
-  sphere.name = "nucleo-esfera";
+  sphere.name = 'nucleo-esfera';
   sphere.renderOrder = 2;
   sphere.castShadow = true;
   group.add(sphere);

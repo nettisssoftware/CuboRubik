@@ -37,7 +37,7 @@ const NOMINAL_HALF = PIECE_WIDTH / 2;
 const LATERAL_HALF = NOMINAL_HALF + BEVEL_LIP;
 const CSG_EPSILON = 0.012;
 
-/** La barra Rosa sale 0.004 por cada boca y no llega al imán de enfrente. */
+/** La barra Arena sale 0.004 por cada boca y no llega al imán de enfrente. */
 export const EDGE_MAGNET_LENGTH = (LATERAL_HALF - MAGNET_RECESS) * 2;
 
 export const EDGE_CUTTER_LENGTH = EDGE_BORE_LENGTH + BEVEL_LIP * 2 + CSG_EPSILON * 2;
@@ -85,7 +85,7 @@ function faceQuaternion(home: Vec3, axis: Axis, kind: TileKind): Quaternion {
   return orientation.multiply(roll);
 }
 
-/** Una barra Rosa por arista, alojada en una sola de las dos placas GAN. */
+/** Una barra Arena por arista, alojada en una sola de las dos placas GAN. */
 export function getEdgeMagnetPlacement(home: Vec3): MagneticPlacement {
   const axis = ([0, 1, 2] as Axis[]).find((candidate) => home[candidate] === 0);
   if (axis === undefined) throw new Error('La pieza indicada no es una arista.');
@@ -100,7 +100,7 @@ export function getEdgeMagnetPlacement(home: Vec3): MagneticPlacement {
 
 /**
  * Un imán azul por arista vecina. Comparte eje, altura y diámetro con la barra
- * Rosa de esa arista; la boca queda en la lateral real de la placa.
+ * Arena de esa arista; la boca queda en la lateral real de la placa.
  */
 export function getCornerMagnetPlacement(home: Vec3, interfaceAxis: Axis): CornerMagnetPlacement {
   const sign = home[interfaceAxis];
@@ -241,14 +241,13 @@ export function createMagnetGeometry(length: number): CylinderGeometry {
   return new CylinderGeometry(MAGNET_CYLINDER_RADIUS, MAGNET_CYLINDER_RADIUS, length, 32, 1, false);
 }
 
-/** Metal sólido barnizado: Rosa para aristas y azul para esquinas, sin emisión neón. */
+/** Metal sólido barnizado: Arena para aristas y azul para esquinas, sin emisión neón. */
 export function createMagnetMaterial(role: 'edge' | 'corner'): MeshPhysicalMaterial {
   const edge = role === 'edge';
-  const solidColor = edge ? '#fb3dff' : '#4b95ff';
+  const solidColor = edge ? '#BFB39B' : '#A24B42';
   return new MeshPhysicalMaterial({
     color: solidColor,
     emissive: '#000000',
-    ior: 1.5,
     emissiveIntensity: 0,
     metalness: 0.04,
     roughness: 0.18,

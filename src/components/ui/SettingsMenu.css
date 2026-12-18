@@ -182,7 +182,7 @@
 }
 
 input:checked + .slider.round {
-  background-color: #20d5ec; /* Rosa iOS */
+  background: linear-gradient(137deg, #ffff00, #ffb300);
 }
 
 input:checked + .slider.round:before {
@@ -214,7 +214,7 @@ input:checked + .slider.round:before {
   height: 20px;
   border: 0;
   border-radius: 5px;
-  background: #fe2c55;
+  background: #0B57D0;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
   cursor: pointer;
 }
@@ -224,7 +224,7 @@ input:checked + .slider.round:before {
   width: 20px;
   height: 20px;
   border-radius: 5px;
-  background: #fe2c55;
+  background: #0B57D0;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
   cursor: pointer;
 }
@@ -377,7 +377,7 @@ input:checked + .slider.round:before {
   width: 19px;
   height: 19px;
   margin: 0;
-  accent-color: #fe2c55;
+  accent-color: #0B57D0;
   flex-shrink: 0;
 }
 .appearance-confirm {
@@ -385,8 +385,8 @@ input:checked + .slider.round:before {
   min-height: 46px;
   margin-top: 18px;
   border: 0;
-  border-radius: 13px;
-  background: #fe2c55;
+  border-radius: 50px;
+  background: #0B57D0;
   color: #ffffff;
   font: 400 0.96rem var(--font-sans, system-ui, sans-serif);
 }
