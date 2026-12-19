@@ -1090,13 +1090,24 @@ export class CubeEngine {
   }
 
   private rotateCubeByAngles(horizontalAngle: number, verticalAngle: number) {
+    // El giro horizontal usa siempre el eje Y global: así no hereda la
+    // inclinación de la cámara y no ladea involuntariamente la cara superior.
+    this.tmpC.set(0, 1, 0);
+
+    // El giro vertical sigue el eje derecho de la cámara para conservar
+    // una inclinación intuitiva desde la perspectiva actual.
     this.camera.getWorldDirection(this.tmpA);
-    this.tmpC.set(0, 1, 0).applyQuaternion(this.camera.quaternion).normalize();
-    this.tmpB.crossVectors(this.tmpA, this.tmpC).normalize();
+    this.tmpB
+      .set(0, 1, 0)
+      .applyQuaternion(this.camera.quaternion)
+      .normalize();
+    this.tmpB.crossVectors(this.tmpA, this.tmpB).normalize();
 
     this.tmpQ.setFromAxisAngle(this.tmpC, horizontalAngle);
     this.tmpQ2.setFromAxisAngle(this.tmpB, verticalAngle);
 
+    // Ambos ejes se aplican en espacio mundial; la inercia reutiliza
+    // exactamente esta misma función y, por tanto, mantiene el mismo criterio.
     this.cubeRoot.quaternion.premultiply(this.tmpQ);
     this.cubeRoot.quaternion.premultiply(this.tmpQ2);
     this.cubeRoot.quaternion.normalize();
