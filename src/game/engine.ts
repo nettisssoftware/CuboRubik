@@ -207,6 +207,7 @@ export class CubeEngine {
   private sens = 0.0052;
   private moveSens = 1;
   private cameraInitialized = false;
+  private viewportAspect = 0;
 
   private vTheta = 0;
   private vPhi = 0;
@@ -317,24 +318,41 @@ export class CubeEngine {
   setViewport(w: number, h: number) {
     if (w < 2 || h < 2) return;
 
-    // La cámara conserva exactamente la distancia y perspectiva del modo
-    // horizontal. El aspect ratio sólo modifica el encuadre lateral del
-    // frustum; no debe alejar la cámara ni esconder el horizonte del escenario.
+    const aspect = w / h;
+    if (Math.abs(aspect - this.viewportAspect) < 0.001 && this.cameraInitialized) return;
+
+    // El FOV vertical se adapta al formato para conservar un ángulo horizontal
+    // útil en móviles estrechos sin alejar la cámara fuera de la habitación.
+    const horizontalFov = aspect < 0.72 ? 42 : aspect < 1 ? 48 : aspect < 1.45 ? 58 : 64;
+    const verticalFov = (2 * Math.atan(Math.tan((horizontalFov * Math.PI) / 360) / aspect) * 180) / Math.PI;
+    this.camera.fov = clamp(verticalFov, 42, 100);
+    this.camera.updateProjectionMatrix();
+
+    const initialDistance = aspect < 0.72 ? 8.9 : aspect < 1 ? 9.1 : aspect < 1.45 ? 9.25 : 9.4;
     const nextZ = this.cameraInitialized
-      ? Math.max(this.camera.position.z, this.getMinCameraDistance())
-      : 9.4;
+      ? clamp(this.camera.position.z, this.getMinCameraDistance(), this.getMaxCameraDistance())
+      : initialDistance;
 
     this.camera.position.set(0, 0.25, nextZ);
     this.camera.up.set(0, 1, 0);
-    this.camera.lookAt(0, 0, 0);
+    this.camera.lookAt(0, -0.55, 0);
     this.camera.updateMatrixWorld(true);
+    this.viewportAspect = aspect;
     this.cameraInitialized = true;
   }
 
   private getMinCameraDistance() {
-    // Límite de zoom conservador para que el cubo no atraviese la cámara.
-    // Se mantiene independiente del aspect ratio para conservar la escena.
-    return 8.8;
+    // La esfera envolvente incluye las esquinas del cubo y un margen de seguridad.
+    const verticalHalfFov = (this.camera.fov * Math.PI) / 360;
+    const horizontalHalfFov = Math.atan(Math.tan(verticalHalfFov) * this.camera.aspect);
+    const limitingHalfFov = Math.min(verticalHalfFov, horizontalHalfFov);
+    return Math.max(7.4, 2.85 / Math.sin(limitingHalfFov) + 0.25);
+  }
+
+  private getMaxCameraDistance() {
+    // La pared cilíndrica está a 11.2 unidades del centro: dejamos margen
+    // suficiente para que la cámara nunca salga ni roce la superficie interior.
+    return 10.45;
   }
 
   tick(dt: number) {
@@ -344,7 +362,8 @@ export class CubeEngine {
     this.updateCubeOrbit(d);
     this.updateMotion(d);
 
-    this.cubeRoot.position.y = 0;
+    // El cubo queda a 1 unidad del suelo (su base está a y=-2.5).
+    this.cubeRoot.position.y = -1;
   }
 
   start() {
@@ -1124,10 +1143,10 @@ export class CubeEngine {
     // Separar los dedos acerca la cámara; juntarlos la aleja. La posición
     // vertical y el eje de cámara permanecen fijos.
     const minDistance = this.getMinCameraDistance();
-    const maxDistance = minDistance + 4.6;
-    const nextDistance = clamp(this.camera.position.z - delta * 0.018, minDistance, maxDistance);
+    const maxDistance = this.getMaxCameraDistance();
+    const nextDistance = clamp(this.camera.position.z - delta * 0.024, minDistance, maxDistance);
     this.camera.position.z = nextDistance;
-    this.camera.lookAt(0, 0, 0);
+    this.camera.lookAt(0, -0.55, 0);
     this.camera.updateMatrixWorld(true);
     this.orbiting = false;
   }
