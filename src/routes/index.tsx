@@ -46,22 +46,26 @@ function Home() {
     };
   }, []);
 
-  const enterLandscape = async () => {
+  const enterExperience = async (orientation: 'portrait' | 'landscape') => {
+    // La solicitud parte del gesto del usuario; la desconexión de red no
+    // modifica el estado de pantalla completa del documento.
     try {
       if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
         await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
       }
     } catch {
-      // Algunos navegadores móviles no permiten pantalla completa desde esta vista.
+      // Fullscreen depende del soporte y las políticas del navegador/dispositivo.
     }
+
     try {
-      await screen.orientation?.lock('landscape');
+      if (orientation === 'landscape') await screen.orientation?.lock('landscape');
+      else screen.orientation?.unlock();
     } catch {
-      // Si el bloqueo no está disponible, el usuario puede girar el dispositivo manualmente.
+      // Si el bloqueo no está disponible, el usuario puede girar manualmente.
     }
-    const landscape = window.matchMedia('(orientation: landscape)').matches;
-    setIsLandscape(landscape);
-    if (landscape) setOrientationReady(true);
+
+    setIsLandscape(orientation === 'landscape');
+    setOrientationReady(true);
   };
 
   const resetClock = () => {
@@ -184,13 +188,16 @@ function Home() {
         <div className="orientation-gate" role="dialog" aria-modal="true" aria-labelledby="orientation-title">
           <div className="orientation-card">
             <div className="orientation-symbol" aria-hidden="true">↻</div>
-            <h1 id="orientation-title">{isLandscape ? 'Pantalla horizontal' : 'Gira tu dispositivo'}</h1>
-            <p>{isLandscape
-              ? 'ZŪN CUBE está listo. Continúa para entrar en pantalla completa.'
-              : 'ZŪN CUBE está diseñado para jugarse con la pantalla en posición horizontal.'}</p>
-            <button type="button" className="orientation-button" onClick={enterLandscape}>
-              {isLandscape ? 'Entrar en pantalla completa' : 'Continuar en horizontal'}
-            </button>
+            <h1 id="orientation-title">ZŪN CUBE fue hecha para una pantalla en horizontal</h1>
+            <p>La experiencia también puede continuar en posición vertical. Elige cómo quieres jugar.</p>
+            <div className="orientation-actions">
+              <button type="button" className="orientation-button orientation-button-secondary" onClick={() => void enterExperience('portrait')}>
+                Continuar en pantalla vertical
+              </button>
+              <button type="button" className="orientation-button" onClick={() => void enterExperience('landscape')}>
+                Cambiar a pantalla horizontal
+              </button>
+            </div>
           </div>
         </div>
       ) : null}

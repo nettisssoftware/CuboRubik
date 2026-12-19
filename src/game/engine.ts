@@ -315,14 +315,26 @@ export class CubeEngine {
   }
 
   setViewport(w: number, h: number) {
-    if (this.cameraInitialized || w < 2 || h < 2) return;
+    if (w < 2 || h < 2) return;
 
-    // Perspectiva fija dentro del cilindro; deja visibles suelo, pared y techo.
-    this.camera.position.set(0, 0.25, 9.4);
+    // Conserva el eje y ángulo de cámara; en vertical aleja sólo lo necesario
+    // para mantener el volumen completo del cubo dentro del viewport.
+    const fitDistance = this.getMinCameraDistance(w / h);
+    const nextZ = this.cameraInitialized
+      ? Math.max(this.camera.position.z, fitDistance)
+      : Math.max(9.4, fitDistance);
+
+    this.camera.position.set(0, 0.25, nextZ);
     this.camera.up.set(0, 1, 0);
     this.camera.lookAt(0, 0, 0);
     this.camera.updateMatrixWorld(true);
     this.cameraInitialized = true;
+  }
+
+  private getMinCameraDistance(aspect = (this.dom.clientWidth || 1) / (this.dom.clientHeight || 1)) {
+    const cubeRadius = 2.55;
+    const limitingAspect = Math.min(1, Math.max(0.1, aspect));
+    return Math.max(5.8, cubeRadius / (Math.tan((this.camera.fov * Math.PI) / 360) * limitingAspect));
   }
 
   tick(dt: number) {
@@ -1109,9 +1121,12 @@ export class CubeEngine {
     pinch.distance = distance;
     if (Math.abs(delta) < 0.15) return;
 
-    // Separar los dedos acerca la cámara; juntarlos la aleja.
-    const nextDistance = clamp(this.camera.position.length() - delta * 0.018, 5.6, 10.2);
-    this.camera.position.setLength(nextDistance);
+    // Separar los dedos acerca la cámara; juntarlos la aleja. La posición
+    // vertical y el eje de cámara permanecen fijos.
+    const minDistance = this.getMinCameraDistance();
+    const maxDistance = minDistance + 4.6;
+    const nextDistance = clamp(this.camera.position.z - delta * 0.018, minDistance, maxDistance);
+    this.camera.position.z = nextDistance;
     this.camera.lookAt(0, 0, 0);
     this.camera.updateMatrixWorld(true);
     this.orbiting = false;

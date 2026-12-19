@@ -17,8 +17,9 @@ const ROOM_HEIGHT = CEILING_Y - FLOOR_Y;
 
 function createHoneycombTexture(): CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 2048;
-  canvas.height = 1024;
+  // La proporción coincide con la proporción física del cilindro (circunferencia/altura).
+  canvas.width = 4096;
+  canvas.height = 408;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('No se pudo crear la textura geométrica del escenario.');
 
@@ -27,15 +28,16 @@ function createHoneycombTexture(): CanvasTexture {
   ctx.strokeStyle = '#91c9e8';
   ctx.lineWidth = 2.4;
 
-  const radius = canvas.width / 32 / Math.sqrt(3);
-  const stepX = Math.sqrt(3) * radius;
+  // 120 columnas crean una repetición horizontal continua alrededor del cilindro.
+  const stepX = canvas.width / 120;
+  const radius = stepX / Math.sqrt(3);
   const stepY = 1.5 * radius;
   const rows = Math.ceil(canvas.height / stepY) + 2;
 
   for (let row = -1; row < rows; row++) {
     const y = row * stepY;
-    const offsetX = (Math.abs(row) % 2) * (stepX / 2);
-    for (let col = -1; col <= 33; col++) {
+    const offsetX = row % 2 === 0 ? 0 : stepX / 2;
+    for (let col = -1; col <= 120; col++) {
       const x = col * stepX + offsetX;
       ctx.beginPath();
       for (let side = 0; side < 6; side++) {

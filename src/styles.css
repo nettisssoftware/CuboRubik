@@ -371,6 +371,13 @@
   font-size: 1.45rem;
   font-weight: 600;
 }
+.orientation-actions {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 0.7rem;
+  margin-top: 0.6rem;
+}
 .orientation-card p {
   margin: 0;
   max-width: 22rem;
@@ -379,7 +386,7 @@
 }
 .orientation-button {
   min-height: 46px;
-  margin-top: 0.6rem;
+  width: 100%;
   padding: 0.75rem 1.35rem;
   border: 0;
   border-radius: 999px;
@@ -387,6 +394,11 @@
   color: #ffffff;
   font: 600 0.95rem var(--font-sans);
   touch-action: manipulation;
+}
+.orientation-button-secondary {
+  border: 1px solid #8bbbd4;
+  background: #ffffff;
+  color: #176b98;
 }
 .orientation-button:active {
   transform: scale(0.97);
