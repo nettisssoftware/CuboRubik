@@ -58,8 +58,11 @@ function Home() {
     }
 
     try {
-      if (orientation === 'landscape') await screen.orientation?.lock('landscape');
-      else screen.orientation?.unlock();
+      const orientationApi = screen.orientation as ScreenOrientation & {
+        lock?: (value: 'landscape') => Promise<void>;
+      };
+      if (orientation === 'landscape') await orientationApi.lock?.('landscape');
+      else orientationApi.unlock();
     } catch {
       // Si el bloqueo no está disponible, el usuario puede girar manualmente.
     }

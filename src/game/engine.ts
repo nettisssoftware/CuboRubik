@@ -317,12 +317,12 @@ export class CubeEngine {
   setViewport(w: number, h: number) {
     if (w < 2 || h < 2) return;
 
-    // Conserva el eje y ángulo de cámara; en vertical aleja sólo lo necesario
-    // para mantener el volumen completo del cubo dentro del viewport.
-    const fitDistance = this.getMinCameraDistance(w / h);
+    // La cámara conserva exactamente la distancia y perspectiva del modo
+    // horizontal. El aspect ratio sólo modifica el encuadre lateral del
+    // frustum; no debe alejar la cámara ni esconder el horizonte del escenario.
     const nextZ = this.cameraInitialized
-      ? Math.max(this.camera.position.z, fitDistance)
-      : Math.max(9.4, fitDistance);
+      ? Math.max(this.camera.position.z, 9.4)
+      : 9.4;
 
     this.camera.position.set(0, 0.25, nextZ);
     this.camera.up.set(0, 1, 0);
@@ -331,10 +331,10 @@ export class CubeEngine {
     this.cameraInitialized = true;
   }
 
-  private getMinCameraDistance(aspect = (this.dom.clientWidth || 1) / (this.dom.clientHeight || 1)) {
-    const cubeRadius = 2.75;
-    const limitingAspect = Math.min(1, Math.max(0.1, aspect));
-    return Math.max(5.8, cubeRadius / (Math.tan((this.camera.fov * Math.PI) / 360) * limitingAspect));
+  private getMinCameraDistance() {
+    // Límite de zoom conservador para que el cubo no atraviese la cámara.
+    // Se mantiene independiente del aspect ratio para conservar la escena.
+    return 8.8;
   }
 
   tick(dt: number) {
