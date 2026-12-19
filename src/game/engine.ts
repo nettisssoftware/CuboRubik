@@ -51,11 +51,8 @@ import { createEscenario } from './escenario';
 
 export type Phase = 'ready' | 'scrambling' | 'playing' | 'won';
 
-export type CameraControl = 'up' | 'down' | 'left' | 'right' | 'zoom-in' | 'zoom-out';
-
 export type CubeApi = {
   start: () => void;
-  setCameraControl: (control: CameraControl | null) => void;
   replay: () => void;
   setSensitivity: (val: number) => void;
   setMoveSensitivity: (val: number) => void;
@@ -207,12 +204,9 @@ export class CubeEngine {
   private announcedMove = false;
   private announcedValidMove = false;
 
-  private readonly theta = 0;
   private sens = 0.0052;
   private moveSens = 1;
-  private readonly phi = 1.02;
   private cameraInitialized = false;
-  private cameraControl: CameraControl | null = null;
 
   private vTheta = 0;
   private vPhi = 0;
@@ -239,10 +233,7 @@ export class CubeEngine {
 
   private pendingPiece: Piece | null = null;
 
-  private pinch: {
-    midX: number;
-    midY: number;
-  } | null = null;
+  private pinch: { distance: number } | null = null;
 
   private reduced: boolean;
   private systemReducedMotion = false;
@@ -326,30 +317,9 @@ export class CubeEngine {
   setViewport(w: number, h: number) {
     if (this.cameraInitialized || w < 2 || h < 2) return;
 
-    const fov = (this.camera.fov * Math.PI) / 180;
-    const aspect = w / h;
-    const bound = 2.95;
-    const fill = 0.82;
-
-    const tanV = Math.tan(fov / 2);
-    const tanH = tanV * aspect;
-
-    const distV = bound / (tanV * fill);
-    const distH = bound / (tanH * fill);
-    const radius = Math.max(distV, distH);
-    const sinPhi = Math.sin(this.phi);
-
-    this.camera.position.set(
-      radius * sinPhi * Math.sin(this.theta),
-      radius * Math.cos(this.phi),
-      radius * sinPhi * Math.cos(this.theta),
-    );
-
-    this.camera.up.set(
-      -Math.cos(this.phi) * Math.sin(this.theta),
-      Math.sin(this.phi),
-      -Math.cos(this.phi) * Math.cos(this.theta),
-    );
+    // Perspectiva fija dentro del cilindro; deja visibles suelo, pared y techo.
+    this.camera.position.set(0, 0.25, 9.4);
+    this.camera.up.set(0, 1, 0);
     this.camera.lookAt(0, 0, 0);
     this.camera.updateMatrixWorld(true);
     this.cameraInitialized = true;
@@ -360,48 +330,9 @@ export class CubeEngine {
 
     this.time += d;
     this.updateCubeOrbit(d);
-    this.updateCameraControl(d);
     this.updateMotion(d);
 
-    const bob = this.phase === 'ready' && !this.reduced ? Math.sin(this.time * 1.15) * 0.07 : 0;
-
-    this.cubeRoot.position.y += (bob - this.cubeRoot.position.y) * (1 - Math.exp(-4 * d));
-  }
-
-  setCameraControl(control: CameraControl | null) {
-    this.cameraControl = control;
-  }
-
-  private updateCameraControl(dt: number) {
-    const control = this.cameraControl;
-    if (!control || !this.cameraInitialized) return;
-
-    const position = this.camera.position.clone();
-    const speed = control.startsWith('zoom') ? 3.6 : 2.4;
-
-    if (control === 'left') position.x -= speed * dt;
-    else if (control === 'right') position.x += speed * dt;
-    else if (control === 'up') position.y += speed * dt;
-    else if (control === 'down') position.y -= speed * dt;
-    else {
-      const direction = position.clone().normalize();
-      const amount = (control === 'zoom-in' ? -1 : 1) * speed * dt;
-      position.addScaledVector(direction, amount);
-    }
-
-    // Límites interiores: margen de seguridad respecto a paredes, piso y techo.
-    position.x = clamp(position.x, -48.5, 48.5);
-    position.y = clamp(position.y, -2.3, 92.0);
-    position.z = clamp(position.z, -48.5, 48.5);
-
-    // La cámara conserva una distancia mínima al volumen del cubo.
-    const minDistance = 5.25;
-    if (position.length() < minDistance) position.setLength(minDistance);
-
-    this.camera.position.copy(position);
-    this.camera.up.set(0, 1, 0);
-    this.camera.lookAt(0, 0, 0);
-    this.camera.updateMatrixWorld(true);
+    this.cubeRoot.position.y = 0;
   }
 
   start() {
@@ -527,14 +458,11 @@ export class CubeEngine {
     this.vTheta = 0;
     this.vPhi = 0;
     if (this.pointers.size >= 2) {
-      const touchesCube = [...this.pointers.values()].some(
-        (point) => this.pick(point.x, point.y) !== null,
-      );
       this.cancelSlice(false);
-      this.mode = touchesCube ? 'none' : 'pinch';
-      this.orbiting = !touchesCube;
-      if (touchesCube) this.pinch = null;
-      else this.capturePinch();
+      this.pendingPiece = null;
+      this.mode = 'pinch';
+      this.orbiting = false;
+      this.capturePinch();
       return;
     }
 
@@ -645,16 +573,9 @@ export class CubeEngine {
     }
 
     if (this.mode === 'pinch' && this.pointers.size === 1) {
-      const rest = this.pointers.values().next().value;
-
-      this.mode = 'orbit';
-      this.orbiting = true;
+      this.mode = 'none';
+      this.orbiting = false;
       this.pinch = null;
-
-      if (rest) {
-        this.downX = rest.x;
-        this.downY = rest.y;
-      }
     }
   }
 
@@ -672,18 +593,13 @@ export class CubeEngine {
     if (this.pointers.size >= 2) {
       this.mode = 'pinch';
       this.capturePinch();
-      this.orbiting = true;
+      this.orbiting = false;
       return;
     }
 
     if (this.pointers.size === 1) {
-      const remaining = this.pointers.values().next().value;
-      this.mode = 'orbit';
-      this.orbiting = true;
-      if (remaining) {
-        this.downX = remaining.x;
-        this.downY = remaining.y;
-      }
+      this.mode = 'none';
+      this.orbiting = false;
       return;
     }
 
@@ -694,7 +610,6 @@ export class CubeEngine {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
-    this.cameraControl = null;
 
     if (this.logoImage) {
       this.logoImage.onload = null;
@@ -1175,38 +1090,31 @@ export class CubeEngine {
   private capturePinch() {
     const pts = [...this.pointers.values()];
     if (pts.length < 2) return;
-
     const a = pts[0]!;
     const b = pts[1]!;
-
-    this.pinch = {
-      midX: (a.x + b.x) / 2,
-      midY: (a.y + b.y) / 2,
-    };
+    this.pinch = { distance: Math.hypot(a.x - b.x, a.y - b.y) };
   }
 
   private updatePinch() {
     if (!this.pinch) this.capturePinch();
-
     const pinch = this.pinch;
     if (!pinch) return;
-
     const pts = [...this.pointers.values()];
     if (pts.length < 2) return;
 
     const a = pts[0]!;
     const b = pts[1]!;
+    const distance = Math.hypot(a.x - b.x, a.y - b.y);
+    const delta = distance - pinch.distance;
+    pinch.distance = distance;
+    if (Math.abs(delta) < 0.15) return;
 
-    const midX = (a.x + b.x) / 2;
-    const midY = (a.y + b.y) / 2;
-
-    const dx = midX - pinch.midX;
-    const dy = midY - pinch.midY;
-    pinch.midX = midX;
-    pinch.midY = midY;
-
-    this.rotateCubeBy(dx, dy);
-    this.orbiting = true;
+    // Separar los dedos acerca la cámara; juntarlos la aleja.
+    const nextDistance = clamp(this.camera.position.length() - delta * 0.018, 5.6, 10.2);
+    this.camera.position.setLength(nextDistance);
+    this.camera.lookAt(0, 0, 0);
+    this.camera.updateMatrixWorld(true);
+    this.orbiting = false;
   }
 
   private capture(axis: Axis, layer: Layer | null): Basis[] {
@@ -1416,7 +1324,10 @@ export class CubeEngine {
       }
 
       mesh.traverse((object) => {
-        if (object instanceof Mesh) object.castShadow = true;
+        if (object instanceof Mesh) {
+          object.castShadow = true;
+          object.receiveShadow = true;
+        }
       });
 
       this.cubeRoot.add(mesh);
@@ -1482,6 +1393,7 @@ export class CubeEngine {
     shadowLight.shadow.camera.updateProjectionMatrix();
     shadowLight.shadow.bias = -0.0005;
     shadowLight.shadow.normalBias = 0.02;
+    shadowLight.shadow.radius = 3;
 
     scene.add(shadowLight.target);
     this.owned.push(shadowLight.target);

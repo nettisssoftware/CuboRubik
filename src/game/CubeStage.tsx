@@ -47,7 +47,6 @@ function Scene(props: Props) {
 
     propsRef.current.onApi({
       start: () => engine.start(),
-      setCameraControl: (control) => engine.setCameraControl(control),
       replay: () => engine.replay(),
       setSensitivity: (value) => engine.setSensitivity(value),
       setMoveSensitivity: (value) => engine.setMoveSensitivity(value),
@@ -127,7 +126,7 @@ export function CubeStage(props: Props) {
     <Canvas
       shadows
       dpr={[1, 3]}
-      camera={{ fov: 32, near: 1, far: 100, position: [4, 3.2, 10] }}
+      camera={{ fov: 48, near: 0.1, far: 100, position: [0, 0.25, 9.4] }}
       gl={{
         antialias: true,
         alpha: true,

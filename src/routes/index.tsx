@@ -2,7 +2,6 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import type { CubeApi, Phase } from '@/game/CubeStage';
 import { SettingsMenu } from '@/components/ui/SettingsMenu';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Minus, Plus } from 'lucide-react';
 import { useSettings } from '@/components/ui/useSettings';
 
 export const Route = createFileRoute('/')({ component: Home });
@@ -17,6 +16,8 @@ function Home() {
   const [hint, setHint] = useState(true);
   const [Stage, setStage] = useState<StageComponent | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
+  const [isLandscape, setIsLandscape] = useState(true);
+  const [orientationReady, setOrientationReady] = useState(false);
   const api = useRef<CubeApi | null>(null);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
@@ -31,6 +32,37 @@ function Home() {
     remainingMs: 15000,
     elapsedMs: 0,
   });
+
+  useEffect(() => {
+    const query = window.matchMedia('(orientation: landscape)');
+    const updateOrientation = () => setIsLandscape(query.matches);
+    updateOrientation();
+    if (!window.matchMedia('(pointer: coarse)').matches) setOrientationReady(true);
+    query.addEventListener('change', updateOrientation);
+    window.addEventListener('resize', updateOrientation);
+    return () => {
+      query.removeEventListener('change', updateOrientation);
+      window.removeEventListener('resize', updateOrientation);
+    };
+  }, []);
+
+  const enterLandscape = async () => {
+    try {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      }
+    } catch {
+      // Algunos navegadores móviles no permiten pantalla completa desde esta vista.
+    }
+    try {
+      await screen.orientation?.lock('landscape');
+    } catch {
+      // Si el bloqueo no está disponible, el usuario puede girar el dispositivo manualmente.
+    }
+    const landscape = window.matchMedia('(orientation: landscape)').matches;
+    setIsLandscape(landscape);
+    if (landscape) setOrientationReady(true);
+  };
 
   const resetClock = () => {
     clockRef.current = { mode: 'hidden', inspectionEndsAt: 0, startedAt: 0, elapsedMs: 0 };
@@ -148,6 +180,20 @@ function Home() {
 
   return (
     <main className="arena">
+      {!orientationReady ? (
+        <div className="orientation-gate" role="dialog" aria-modal="true" aria-labelledby="orientation-title">
+          <div className="orientation-card">
+            <div className="orientation-symbol" aria-hidden="true">↻</div>
+            <h1 id="orientation-title">{isLandscape ? 'Pantalla horizontal' : 'Gira tu dispositivo'}</h1>
+            <p>{isLandscape
+              ? 'ZŪN CUBE está listo. Continúa para entrar en pantalla completa.'
+              : 'ZŪN CUBE está diseñado para jugarse con la pantalla en posición horizontal.'}</p>
+            <button type="button" className="orientation-button" onClick={enterLandscape}>
+              {isLandscape ? 'Entrar en pantalla completa' : 'Continuar en horizontal'}
+            </button>
+          </div>
+        </div>
+      ) : null}
       <div className="stage">
         {Stage && isLoaded ? <Stage
           settings={settings}
@@ -172,54 +218,6 @@ function Home() {
           <span className="scene-loader-spinner" aria-hidden="true" />
         </div>
       ) : null}
-      <div className="camera-controls" aria-label="Controles de cámara y zoom">
-        <div className="camera-zoom" aria-label="Zoom">
-          <button type="button" className="camera-control-btn " aria-label="Acercar" title="Acercar"
-            onPointerDown={event => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); api.current?.setCameraControl('zoom-in'); }}
-            onPointerUp={() => api.current?.setCameraControl(null)}
-            onPointerCancel={() => api.current?.setCameraControl(null)}
-            onLostPointerCapture={() => api.current?.setCameraControl(null)}>
-            <Plus aria-hidden="true" />
-          </button>
-          <button type="button" className="camera-control-btn " aria-label="Alejar" title="Alejar"
-            onPointerDown={event => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); api.current?.setCameraControl('zoom-out'); }}
-            onPointerUp={() => api.current?.setCameraControl(null)}
-            onPointerCancel={() => api.current?.setCameraControl(null)}
-            onLostPointerCapture={() => api.current?.setCameraControl(null)}>
-            <Minus aria-hidden="true" />
-          </button>
-        </div>
-        <div className="camera-pad" aria-label="Perspectiva de cámara">
-          <button type="button" className="camera-control-btn camera-up" aria-label="Mover perspectiva arriba" title="Mover perspectiva arriba"
-            onPointerDown={event => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); api.current?.setCameraControl('up'); }}
-            onPointerUp={() => api.current?.setCameraControl(null)}
-            onPointerCancel={() => api.current?.setCameraControl(null)}
-            onLostPointerCapture={() => api.current?.setCameraControl(null)}>
-            <ArrowUp aria-hidden="true" />
-          </button>
-          <button type="button" className="camera-control-btn camera-left" aria-label="Mover perspectiva a la izquierda" title="Mover perspectiva a la izquierda"
-            onPointerDown={event => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); api.current?.setCameraControl('left'); }}
-            onPointerUp={() => api.current?.setCameraControl(null)}
-            onPointerCancel={() => api.current?.setCameraControl(null)}
-            onLostPointerCapture={() => api.current?.setCameraControl(null)}>
-            <ArrowLeft aria-hidden="true" />
-          </button>
-          <button type="button" className="camera-control-btn camera-right" aria-label="Mover perspectiva a la derecha" title="Mover perspectiva a la derecha"
-            onPointerDown={event => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); api.current?.setCameraControl('right'); }}
-            onPointerUp={() => api.current?.setCameraControl(null)}
-            onPointerCancel={() => api.current?.setCameraControl(null)}
-            onLostPointerCapture={() => api.current?.setCameraControl(null)}>
-            <ArrowRight aria-hidden="true" />
-          </button>
-          <button type="button" className="camera-control-btn camera-down" aria-label="Mover perspectiva abajo" title="Mover perspectiva abajo"
-            onPointerDown={event => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); api.current?.setCameraControl('down'); }}
-            onPointerUp={() => api.current?.setCameraControl(null)}
-            onPointerCancel={() => api.current?.setCameraControl(null)}
-            onLostPointerCapture={() => api.current?.setCameraControl(null)}>
-            <ArrowDown aria-hidden="true" />
-          </button>
-        </div>
-      </div>
       <div className="vignette" />
       <header className="app-header">
         <div className="app-brand">

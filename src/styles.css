@@ -308,80 +308,6 @@
 }
 
 
-/* Controles independientes para posicionamiento y zoom de cámara. */
-.camera-controls {
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 10px;
-  z-index: 6;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  pointer-events: none;
-}
-.camera-zoom {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  pointer-events: auto;
-}
-.camera-pad {
-  position: relative;
-  width: 8.5rem;
-  height: 8.5rem;
-  pointer-events: auto;
-}
-.camera-control-btn {
-  display: grid;
-  width: 2.65rem;
-  height: 2.65rem;
-  place-items: center;
-  padding: 0;
-  border: 1px solid rgba(255,255,255,0.42);
-  border-radius: 0;
-  background: rgba(255, 255, 255, 0.3411764705882353);
-  color: rgba(32, 32, 32, 0.9411764705882353);
-  box-shadow: 0 2px 9px rgba(0,0,0,0.12);
-  backdrop-filter: blur(7px);
-  -webkit-backdrop-filter: blur(7px);
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-.camera-control-btn svg {
-  width: 1.25rem;
-  height: 1.25rem;
-  stroke-width: 2.2;
-}
-.camera-control-btn:active {
-  background: rgba(24, 28, 36, 0.62);
-  transform: scale(0.94);
-}
-.camera-zoom .camera-control-btn {
-  width: 2.8rem;
-  height: 2.8rem;
-  border-radius: 0;
-}
-.camera-up { position: absolute; top: 0; left: 50%; transform: translateX(-50%); }
-.camera-down { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); }
-.camera-left { position: absolute; left: 0; top: 50%; transform: translateY(-50%); }
-.camera-right { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
-.camera-up:active, .camera-down:active { transform: translateX(-50%) scale(0.94); }
-.camera-left:active, .camera-right:active { transform: translateY(-50%) scale(0.94); }
-
-@media (max-width: 420px) {
-  .camera-controls {
-    left: 10px;
-    right: 10px;
-    bottom: 10px;
-  }
-  .camera-pad { width: 7.4rem; height: 7.4rem; }
-  .camera-control-btn { width: 2.35rem; height: 2.35rem; }
-  .camera-zoom .camera-control-btn { width: 2.55rem; height: 2.55rem; }
-}
-
-
 /* Loader opaco mientras se inicializa el primer frame del simulador. */
 .scene-loader {
   position: fixed;
@@ -406,4 +332,78 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .scene-loader-spinner { animation-duration: 1.8s; }
+}
+
+
+/* Acceso inicial a la experiencia horizontal y pantalla completa. */
+.orientation-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: #f7fbff;
+  color: #102b3d;
+  text-align: center;
+}
+.orientation-card {
+  display: flex;
+  width: min(100%, 25rem);
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+}
+.orientation-symbol {
+  display: grid;
+  width: 4.5rem;
+  height: 4.5rem;
+  place-items: center;
+  border: 2px solid #5b9fc5;
+  border-radius: 1rem;
+  color: #287eaa;
+  font-size: 3rem;
+  line-height: 1;
+  transform: rotate(-90deg);
+}
+.orientation-card h1 {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 600;
+}
+.orientation-card p {
+  margin: 0;
+  max-width: 22rem;
+  color: #496575;
+  line-height: 1.5;
+}
+.orientation-button {
+  min-height: 46px;
+  margin-top: 0.6rem;
+  padding: 0.75rem 1.35rem;
+  border: 0;
+  border-radius: 999px;
+  background: #176b98;
+  color: #ffffff;
+  font: 600 0.95rem var(--font-sans);
+  touch-action: manipulation;
+}
+.orientation-button:active {
+  transform: scale(0.97);
+}
+
+@media (orientation: landscape) {
+  .hud {
+    padding: 0.65rem 1.25rem max(0.7rem, env(safe-area-inset-bottom));
+  }
+  .hud-copy {
+    margin-bottom: 0.15rem;
+  }
+  .solve-clock {
+    top: max(0.6rem, env(safe-area-inset-top));
+    font-size: clamp(1.45rem, 3.5vw, 1.8rem);
+  }
+  .app-header {
+    top: max(0.5rem, env(safe-area-inset-top));
+  }
 }
