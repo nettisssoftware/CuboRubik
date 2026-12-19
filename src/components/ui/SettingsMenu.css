@@ -201,7 +201,6 @@ input:checked + .slider.round:before {
 
 .slider-range {
   width: 100%;
-  accent-color: #34c759;
   height: 4px;
   background: #e5e5ea;
   border-radius: 2px;
@@ -390,13 +389,7 @@ input:checked + .slider.round:before {
   color: #ffffff;
   font: 400 0.96rem var(--font-sans, system-ui, sans-serif);
 }
-.appearance-trigger:focus-visible,
-.appearance-option:focus-within,
-.appearance-confirm:focus-visible,
-.appearance-close:focus-visible {
-  outline: 2px solid #d6002a;
-  outline-offset: 3px;
-}
+
 @media (max-width: 480px) {
   .appearance-panel {
     padding: 19px;
