@@ -321,7 +321,7 @@ export class CubeEngine {
     // horizontal. El aspect ratio sólo modifica el encuadre lateral del
     // frustum; no debe alejar la cámara ni esconder el horizonte del escenario.
     const nextZ = this.cameraInitialized
-      ? Math.max(this.camera.position.z, 9.4)
+      ? Math.max(this.camera.position.z, this.getMinCameraDistance())
       : 9.4;
 
     this.camera.position.set(0, 0.25, nextZ);
