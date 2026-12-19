@@ -332,7 +332,7 @@ export class CubeEngine {
   }
 
   private getMinCameraDistance(aspect = (this.dom.clientWidth || 1) / (this.dom.clientHeight || 1)) {
-    const cubeRadius = 2.55;
+    const cubeRadius = 2.75;
     const limitingAspect = Math.min(1, Math.max(0.1, aspect));
     return Math.max(5.8, cubeRadius / (Math.tan((this.camera.fov * Math.PI) / 360) * limitingAspect));
   }
