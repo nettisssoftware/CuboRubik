@@ -18,186 +18,147 @@ function assertSameOrientation(actual: Quaternion, expected: Quaternion) {
   );
 }
 
-function relativeOrientation(actual: Quaternion, base: Quaternion) {
-  return actual.clone().multiply(base.clone().invert()).normalize();
+function makeCameraOrientation() {
+  return rotation(new Vector3(0.3, 0.8, -0.2).normalize(), 0.73);
 }
 
-function makeDirtyBase() {
-  return rotation(new Vector3(0, 0, 1), 0.37).multiply(
-    rotation(new Vector3(1, 1, 1).normalize(), 0.41),
-  );
+function makeCubeOrientations() {
+  return [
+    new Quaternion(),
+    rotation(UP, Math.PI / 2),
+    rotation(UP, Math.PI),
+    rotation(RIGHT, Math.PI / 2),
+    rotation(new Vector3(1, 1, 1).normalize(), 2.1),
+    rotation(new Vector3(-0.4, 0.2, 0.9).normalize(), 2.7),
+  ];
 }
 
-test("horizontal turns through 90, 180, 270 and 360 degrees do not introduce roll", () => {
-  const base = new Quaternion();
-  const orbit = new CubeOrbit(base);
-  const actual = base.clone();
-  let yaw = 0;
+test("horizontal gestures always follow camera-right screen direction", () => {
+  const camera = makeCameraOrientation();
+  const cameraUp = UP.clone().applyQuaternion(camera).normalize();
 
-  for (const nextYaw of [Math.PI / 2, Math.PI, (3 * Math.PI) / 2, Math.PI * 2]) {
-    orbit.rotate(actual, nextYaw - yaw, 0);
-    yaw = nextYaw;
-    assertSameOrientation(relativeOrientation(actual, base), rotation(UP, yaw));
-  }
-});
-
-test("vertical gestures keep the same direction after horizontal turns", () => {
-  for (const yaw of [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2, Math.PI * 2]) {
-    const base = new Quaternion();
-    const orbit = new CubeOrbit(base);
+  for (const base of makeCubeOrientations()) {
+    const orbit = new CubeOrbit();
     const actual = base.clone();
-    orbit.rotate(actual, yaw, 0);
-
     const before = actual.clone();
-    const pitchDelta = 0.29;
-    orbit.rotate(actual, 0, pitchDelta);
 
-    const expectedDelta = rotation(RIGHT, pitchDelta);
-    const actualDelta = actual.clone().multiply(before.clone().invert()).normalize();
-    assertSameOrientation(actualDelta, expectedDelta);
+    orbit.rotate(actual, 0.37, 0, camera);
+
+    assertSameOrientation(
+      actual.clone().multiply(before.clone().invert()).normalize(),
+      rotation(cameraUp, 0.37),
+    );
   }
 });
 
-test("repeated diagonal movements preserve fixed-axis yaw-pitch orientation", () => {
-  const base = new Quaternion();
-  const orbit = new CubeOrbit(base);
-  const actual = base.clone();
-  const path: [number, number][] = [
-    [0.31, -0.22],
-    [0.44, 0.17],
-    [-0.18, 0.53],
-    [0.72, -0.36],
-    [-0.61, -0.28],
-    [0.27, 0.49],
-  ];
+test("vertical gestures always follow camera-up screen direction", () => {
+  const camera = makeCameraOrientation();
+  const cameraRight = RIGHT.clone().applyQuaternion(camera).normalize();
 
-  let yaw = 0;
-  let pitch = 0;
-  for (const [horizontal, vertical] of path) {
-    yaw += horizontal;
-    pitch += vertical;
-    orbit.rotate(actual, horizontal, vertical);
-
-    const expected = rotation(RIGHT, pitch).multiply(rotation(UP, yaw)).multiply(base);
-    assertSameOrientation(actual, expected);
-  }
-});
-
-test("multiple complete horizontal and vertical revolutions remain unrestricted and drift-free", () => {
-  const base = makeDirtyBase();
-  const orbit = new CubeOrbit(base);
-  const actual = base.clone();
-
-  const yawTurns = 5;
-  const pitchTurns = -4;
-  orbit.rotate(actual, yawTurns * Math.PI * 2, pitchTurns * Math.PI * 2);
-
-  assertSameOrientation(actual, base);
-
-  orbit.rotate(actual, -yawTurns * Math.PI * 2, -pitchTurns * Math.PI * 2);
-  assertSameOrientation(actual, base);
-});
-
-test("a mixed path and its reversed inverse recover the initial orientation", () => {
-  const base = makeDirtyBase();
-  const orbit = new CubeOrbit(base);
-  const actual = base.clone();
-  const path: [number, number][] = [
-    [-0.42, 0.31],
-    [0.17, 0.56],
-    [1.08, -0.24],
-    [-0.63, -0.91],
-    [0.22, 0.14],
-    [Math.PI, Math.PI / 3],
-    [-2.4, 1.7],
-  ];
-
-  for (const [horizontal, vertical] of path) orbit.rotate(actual, horizontal, vertical);
-  for (const [horizontal, vertical] of [...path].reverse()) {
-    orbit.rotate(actual, -horizontal, -vertical);
-  }
-
-  assertSameOrientation(actual, base);
-});
-
-test("horizontal direction stays on scenario Y and vertical direction stays on screen X", () => {
-  const base = makeDirtyBase();
-
-  for (const yaw of [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2, Math.PI * 2, -Math.PI * 3]) {
-    const orbit = new CubeOrbit(base);
+  for (const base of makeCubeOrientations()) {
+    const orbit = new CubeOrbit();
     const actual = base.clone();
-    orbit.rotate(actual, yaw, 0);
+    const before = actual.clone();
 
-    const beforeHorizontal = actual.clone();
-    orbit.rotate(actual, 0.23, 0);
-    const horizontalDelta = actual.clone().multiply(beforeHorizontal.clone().invert()).normalize();
-    assertSameOrientation(horizontalDelta, rotation(UP, 0.23));
+    orbit.rotate(actual, 0, -0.29, camera);
 
-    const verticalOrbit = new CubeOrbit(base);
-    const verticalPose = base.clone();
-    verticalOrbit.rotate(verticalPose, yaw, 0);
-    const beforeVertical = verticalPose.clone();
-    verticalOrbit.rotate(verticalPose, 0, -0.19);
-    const verticalDelta = verticalPose.clone().multiply(beforeVertical.clone().invert()).normalize();
-
-    assertSameOrientation(verticalDelta, rotation(RIGHT, -0.19));
+    assertSameOrientation(
+      actual.clone().multiply(before.clone().invert()).normalize(),
+      rotation(cameraRight, -0.29),
+    );
   }
 });
 
-test("inertia samples use the same fixed-axis orbit path as direct pointer input", () => {
-  const base = new Quaternion();
-  const directOrbit = new CubeOrbit(base);
-  const inertiaOrbit = new CubeOrbit(base);
-  const direct = base.clone();
-  const inertia = base.clone();
+test("horizontal and vertical gestures keep their directions after arbitrary mixed rotations", () => {
+  const camera = makeCameraOrientation();
+  const cameraUp = UP.clone().applyQuaternion(camera).normalize();
+  const cameraRight = RIGHT.clone().applyQuaternion(camera).normalize();
+  const path: [number, number][] = [
+    [Math.PI / 2, 0],
+    [0, Math.PI / 2],
+    [Math.PI, 0],
+    [0, -Math.PI],
+    [-Math.PI * 1.5, Math.PI * 2],
+    [0.83, -1.17],
+    [-2.4, 0.62],
+  ];
 
-  const initialHorizontalVelocity = 1.7;
-  const initialVerticalVelocity = -1.1;
-  const damping = 3.4;
+  for (const base of makeCubeOrientations()) {
+    const orbit = new CubeOrbit();
+    const actual = base.clone();
+
+    for (const [horizontal, vertical] of path) {
+      const before = actual.clone();
+      orbit.rotate(actual, horizontal, vertical, camera);
+
+      const expectedDelta = rotation(cameraRight, vertical).multiply(
+        rotation(cameraUp, horizontal),
+      );
+      const actualDelta = actual.clone().multiply(before.invert()).normalize();
+      assertSameOrientation(actualDelta, expectedDelta);
+    }
+
+    for (const horizontal of [0.21, -0.21, 0.43, -0.43]) {
+      const before = actual.clone();
+      orbit.rotate(actual, horizontal, 0, camera);
+      assertSameOrientation(
+        actual.clone().multiply(before.invert()).normalize(),
+        rotation(cameraUp, horizontal),
+      );
+    }
+
+    for (const vertical of [0.19, -0.19, 0.51, -0.51]) {
+      const before = actual.clone();
+      orbit.rotate(actual, 0, vertical, camera);
+      assertSameOrientation(
+        actual.clone().multiply(before.invert()).normalize(),
+        rotation(cameraRight, vertical),
+      );
+    }
+  }
+});
+
+test("inertia uses the same fixed screen axes as direct pointer gestures", () => {
+  const camera = makeCameraOrientation();
+  const cameraUp = UP.clone().applyQuaternion(camera).normalize();
+  const cameraRight = RIGHT.clone().applyQuaternion(camera).normalize();
+  const orbit = new CubeOrbit();
+  const actual = makeCubeOrientations()[4]!.clone();
+  let horizontalVelocity = 1.7;
+  let verticalVelocity = -1.1;
   const dt = 1 / 120;
-  let horizontalVelocity = initialHorizontalVelocity;
-  let verticalVelocity = initialVerticalVelocity;
-  let yaw = 0;
-  let pitch = 0;
+  const damping = 3.4;
 
   for (let frame = 0; frame < 240; frame += 1) {
     const horizontalStep = horizontalVelocity * dt;
     const verticalStep = verticalVelocity * dt;
-    inertiaOrbit.rotate(inertia, horizontalStep, verticalStep);
-    yaw += horizontalStep;
-    pitch += verticalStep;
-    const expected = rotation(RIGHT, pitch).multiply(rotation(UP, yaw)).multiply(base);
-    assertSameOrientation(inertia, expected);
+    const before = actual.clone();
+
+    orbit.rotate(actual, horizontalStep, verticalStep, camera);
+
+    const expectedDelta = rotation(cameraRight, verticalStep).multiply(
+      rotation(cameraUp, horizontalStep),
+    );
+    assertSameOrientation(
+      actual.clone().multiply(before.invert()).normalize(),
+      expectedDelta,
+    );
 
     const decay = Math.exp(-damping * dt);
     horizontalVelocity *= decay;
     verticalVelocity *= decay;
   }
-
-  const decay = Math.exp(-damping * dt);
-  const totalHorizontal =
-    initialHorizontalVelocity * dt * (1 - decay ** 240) / (1 - decay);
-  const totalVertical =
-    initialVerticalVelocity * dt * (1 - decay ** 240) / (1 - decay);
-  directOrbit.rotate(direct, totalHorizontal, totalVertical);
-
-  assertSameOrientation(inertia, direct);
 });
 
-test("zero and non-finite samples do not alter or poison the current orientation", () => {
-  const base = new Quaternion();
-  const orbit = new CubeOrbit(base);
+test("zero and non-finite input does not alter or poison orientation", () => {
+  const camera = makeCameraOrientation();
+  const base = makeCubeOrientations()[5]!;
+  const orbit = new CubeOrbit();
   const actual = base.clone();
 
-  orbit.rotate(actual, 0, 0);
+  orbit.rotate(actual, 0, 0, camera);
+  orbit.rotate(actual, Number.NaN, 0.2, camera);
+  orbit.rotate(actual, 0.2, Number.POSITIVE_INFINITY, camera);
+  orbit.rotate(actual, Number.NEGATIVE_INFINITY, Number.NaN, camera);
   assertSameOrientation(actual, base);
-
-  orbit.rotate(actual, Number.NaN, 0.2);
-  orbit.rotate(actual, 0.2, Number.POSITIVE_INFINITY);
-  orbit.rotate(actual, Number.NEGATIVE_INFINITY, Number.NaN);
-  assertSameOrientation(actual, base);
-
-  orbit.rotate(actual, 0.4, -0.2);
-  const expected = rotation(RIGHT, -0.2).multiply(rotation(UP, 0.4));
-  assertSameOrientation(actual, expected);
 });

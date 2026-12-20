@@ -246,7 +246,7 @@ export class CubeEngine {
     this.camera = opts.camera;
     this.dom = opts.dom;
     this.hooks = opts.hooks;
-    this.orbitController = new CubeOrbit(this.cubeRoot.quaternion);
+    this.orbitController = new CubeOrbit();
 
     this.systemReducedMotion =
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -1093,9 +1093,16 @@ export class CubeEngine {
   }
 
   private rotateCubeByAngles(horizontalAngle: number, verticalAngle: number) {
-    // La órbita usa los ejes estables del escenario y reconstruye la orientación
-    // desde una base fija. Así los gestos inversos se cancelan sin acumular roll.
-    this.orbitController.rotate(this.cubeRoot.quaternion, horizontalAngle, verticalAngle);
+    // Los gestos se aplican sobre los ejes de pantalla de la cámara,
+    // independientes de la orientación acumulada del cubo.
+    this.camera.updateMatrixWorld(true);
+    this.camera.getWorldQuaternion(this.tmpQ2);
+    this.orbitController.rotate(
+      this.cubeRoot.quaternion,
+      horizontalAngle,
+      verticalAngle,
+      this.tmpQ2,
+    );
   }
   private updateCubeOrbit(dt: number) {
     if (this.orbiting) return;
