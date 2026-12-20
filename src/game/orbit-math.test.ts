@@ -6,7 +6,6 @@ import { CubeOrbit } from "./orbit-math.ts";
 const EPSILON = 1e-7;
 const UP = new Vector3(0, 1, 0);
 const RIGHT = new Vector3(1, 0, 0);
-const FORWARD = new Vector3(0, 0, 1);
 
 function rotation(axis: Vector3, angle: number) {
   return new Quaternion().setFromAxisAngle(axis, angle);
@@ -21,18 +20,6 @@ function assertSameOrientation(actual: Quaternion, expected: Quaternion) {
 
 function relativeOrientation(actual: Quaternion, base: Quaternion) {
   return actual.clone().multiply(base.clone().invert()).normalize();
-}
-
-function assertNoAccumulatedRoll(actual: Quaternion, base: Quaternion, yaw: number) {
-  const relative = relativeOrientation(actual, base);
-  const top = UP.clone().applyQuaternion(relative);
-  const orbitRight = RIGHT.clone().applyQuaternion(rotation(UP, yaw));
-
-  // The local top axis stays in the vertical plane of the yaw orbit frame.
-  assert.ok(
-    Math.abs(top.dot(orbitRight)) < EPSILON,
-    `unexpected roll: top=${top.toArray()}, orbit-right=${orbitRight.toArray()}`,
-  );
 }
 
 function makeDirtyBase() {
@@ -51,11 +38,10 @@ test("horizontal turns through 90, 180, 270 and 360 degrees do not introduce rol
     orbit.rotate(actual, nextYaw - yaw, 0);
     yaw = nextYaw;
     assertSameOrientation(relativeOrientation(actual, base), rotation(UP, yaw));
-    assertNoAccumulatedRoll(actual, base, yaw);
   }
 });
 
-test("vertical gestures after horizontal turns use the yaw-relative scenario axis", () => {
+test("vertical gestures keep the same direction after horizontal turns", () => {
   for (const yaw of [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2, Math.PI * 2]) {
     const base = new Quaternion();
     const orbit = new CubeOrbit(base);
@@ -66,15 +52,13 @@ test("vertical gestures after horizontal turns use the yaw-relative scenario axi
     const pitchDelta = 0.29;
     orbit.rotate(actual, 0, pitchDelta);
 
-    const expectedWorldAxis = RIGHT.clone().applyQuaternion(rotation(UP, yaw));
-    const expectedDelta = rotation(expectedWorldAxis, pitchDelta);
+    const expectedDelta = rotation(RIGHT, pitchDelta);
     const actualDelta = actual.clone().multiply(before.clone().invert()).normalize();
     assertSameOrientation(actualDelta, expectedDelta);
-    assertNoAccumulatedRoll(actual, base, yaw);
   }
 });
 
-test("repeated diagonal movements preserve yaw-pitch orientation without roll", () => {
+test("repeated diagonal movements preserve fixed-axis yaw-pitch orientation", () => {
   const base = new Quaternion();
   const orbit = new CubeOrbit(base);
   const actual = base.clone();
@@ -94,9 +78,8 @@ test("repeated diagonal movements preserve yaw-pitch orientation without roll", 
     pitch += vertical;
     orbit.rotate(actual, horizontal, vertical);
 
-    const expected = rotation(UP, yaw).multiply(rotation(RIGHT, pitch)).multiply(base);
+    const expected = rotation(RIGHT, pitch).multiply(rotation(UP, yaw)).multiply(base);
     assertSameOrientation(actual, expected);
-    assertNoAccumulatedRoll(actual, base, yaw);
   }
 });
 
@@ -110,7 +93,6 @@ test("multiple complete horizontal and vertical revolutions remain unrestricted 
   orbit.rotate(actual, yawTurns * Math.PI * 2, pitchTurns * Math.PI * 2);
 
   assertSameOrientation(actual, base);
-  assertNoAccumulatedRoll(actual, base, yawTurns * Math.PI * 2);
 
   orbit.rotate(actual, -yawTurns * Math.PI * 2, -pitchTurns * Math.PI * 2);
   assertSameOrientation(actual, base);
@@ -138,7 +120,7 @@ test("a mixed path and its reversed inverse recover the initial orientation", ()
   assertSameOrientation(actual, base);
 });
 
-test("horizontal direction stays on scenario Y and vertical direction stays consistent in the orbit frame", () => {
+test("horizontal direction stays on scenario Y and vertical direction stays on screen X", () => {
   const base = makeDirtyBase();
 
   for (const yaw of [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2, Math.PI * 2, -Math.PI * 3]) {
@@ -158,17 +140,11 @@ test("horizontal direction stays on scenario Y and vertical direction stays cons
     verticalOrbit.rotate(verticalPose, 0, -0.19);
     const verticalDelta = verticalPose.clone().multiply(beforeVertical.clone().invert()).normalize();
 
-    const yawedRight = RIGHT.clone().applyQuaternion(rotation(UP, yaw));
-    assertSameOrientation(verticalDelta, rotation(yawedRight, -0.19));
-
-    const relativeFront = FORWARD.clone().applyQuaternion(
-      relativeOrientation(verticalPose, base),
-    );
-    assert.ok(Number.isFinite(relativeFront.x + relativeFront.y + relativeFront.z));
+    assertSameOrientation(verticalDelta, rotation(RIGHT, -0.19));
   }
 });
 
-test("inertia samples use the same roll-free orbit path as direct pointer input", () => {
+test("inertia samples use the same fixed-axis orbit path as direct pointer input", () => {
   const base = new Quaternion();
   const directOrbit = new CubeOrbit(base);
   const inertiaOrbit = new CubeOrbit(base);
@@ -182,13 +158,16 @@ test("inertia samples use the same roll-free orbit path as direct pointer input"
   let horizontalVelocity = initialHorizontalVelocity;
   let verticalVelocity = initialVerticalVelocity;
   let yaw = 0;
+  let pitch = 0;
 
   for (let frame = 0; frame < 240; frame += 1) {
     const horizontalStep = horizontalVelocity * dt;
     const verticalStep = verticalVelocity * dt;
     inertiaOrbit.rotate(inertia, horizontalStep, verticalStep);
     yaw += horizontalStep;
-    assertNoAccumulatedRoll(inertia, base, yaw);
+    pitch += verticalStep;
+    const expected = rotation(RIGHT, pitch).multiply(rotation(UP, yaw)).multiply(base);
+    assertSameOrientation(inertia, expected);
 
     const decay = Math.exp(-damping * dt);
     horizontalVelocity *= decay;
@@ -203,7 +182,6 @@ test("inertia samples use the same roll-free orbit path as direct pointer input"
   directOrbit.rotate(direct, totalHorizontal, totalVertical);
 
   assertSameOrientation(inertia, direct);
-  assertNoAccumulatedRoll(inertia, base, totalHorizontal);
 });
 
 test("zero and non-finite samples do not alter or poison the current orientation", () => {
@@ -220,6 +198,6 @@ test("zero and non-finite samples do not alter or poison the current orientation
   assertSameOrientation(actual, base);
 
   orbit.rotate(actual, 0.4, -0.2);
-  const expected = rotation(UP, 0.4).multiply(rotation(RIGHT, -0.2));
+  const expected = rotation(RIGHT, -0.2).multiply(rotation(UP, 0.4));
   assertSameOrientation(actual, expected);
 });
