@@ -8,11 +8,11 @@ function wrapAngle(angle: number): number {
 }
 
 /**
- * Two-axis free orbit anchored to the scenario coordinate system.
+ * Two-axis free orbit referenced to the scenario coordinate system.
  *
- * Horizontal movement is yaw around scenario Y. Vertical movement is pitch
- * around the scenario's horizontal axis carried by the current yaw. Rebuilding
- * from the fixed base prevents local-axis drift and accumulated roll.
+ * Horizontal movement accumulates yaw around scenario Y. Vertical movement
+ * accumulates pitch around scenario X. Pitch is composed before yaw so its
+ * world-space axis does not rotate when the cube turns horizontally.
  */
 export class CubeOrbit {
   private yaw = 0;
@@ -40,11 +40,11 @@ export class CubeOrbit {
     this.yawRotation.setFromAxisAngle(SCENARIO_UP, this.yaw);
     this.pitchRotation.setFromAxisAngle(SCENARIO_RIGHT, this.pitch);
 
-    // qYaw * qPitch composes the two scenario-referenced axes. Angles remain
-    // independent, so reversing any accumulated pointer path restores its pose.
+    // qPitch * qYaw keeps vertical gestures tied to scenario X even after
+    // horizontal turns. Rebuilding from the base preserves path reversibility.
     return target
-      .copy(this.yawRotation)
-      .multiply(this.pitchRotation)
+      .copy(this.pitchRotation)
+      .multiply(this.yawRotation)
       .multiply(this.base)
       .normalize();
   }

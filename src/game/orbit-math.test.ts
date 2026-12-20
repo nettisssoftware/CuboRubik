@@ -53,7 +53,31 @@ test('diagonal and mixed-direction paths are reversible', () => {
   assertSameOrientation(actual, initial);
 });
 
-test('orientation is reconstructed from independent scenario yaw and pitch axes', () => {
+test('vertical gesture keeps the scenario axis after 90, 180 and 270 degree horizontal turns', () => {
+  const initial = new Quaternion();
+  const horizontalAngles = [Math.PI / 2, Math.PI, (Math.PI * 3) / 2];
+  const verticalDelta = 0.23;
+
+  for (const horizontalAngle of horizontalAngles) {
+    const actual = initial.clone();
+    const orbit = new CubeOrbit(initial);
+
+    orbit.rotate(actual, horizontalAngle, 0);
+    orbit.rotate(actual, 0, verticalDelta);
+
+    const expected = new Quaternion()
+      .setFromAxisAngle(new Vector3(1, 0, 0), verticalDelta)
+      .multiply(
+        new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), horizontalAngle),
+      )
+      .multiply(initial)
+      .normalize();
+
+    assertSameOrientation(actual, expected);
+  }
+});
+
+test('orientation is reconstructed with vertical pitch composed before horizontal yaw', () => {
   const base = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 0.37);
   const actual = base.clone();
   const orbit = new CubeOrbit(base);
@@ -63,8 +87,8 @@ test('orientation is reconstructed from independent scenario yaw and pitch axes'
   orbit.rotate(actual, yaw, pitch);
 
   const expected = new Quaternion()
-    .setFromAxisAngle(new Vector3(0, 1, 0), yaw)
-    .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), pitch))
+    .setFromAxisAngle(new Vector3(1, 0, 0), pitch)
+    .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw))
     .multiply(base)
     .normalize();
 
@@ -79,8 +103,8 @@ test('the orbit allows complete revolutions without clamping pitch or yaw', () =
   orbit.rotate(actual, Math.PI * 2 + 0.3, -Math.PI * 4 - 0.6);
 
   const expected = new Quaternion()
-    .setFromAxisAngle(new Vector3(0, 1, 0), 0.3)
-    .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -0.6))
+    .setFromAxisAngle(new Vector3(1, 0, 0), -0.6)
+    .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), 0.3))
     .normalize();
 
   assertSameOrientation(actual, expected);
