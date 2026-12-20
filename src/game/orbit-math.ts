@@ -1,51 +1,40 @@
-import { Quaternion, Vector3 } from 'three';
-
-const SCENARIO_UP = new Vector3(0, 1, 0);
-const SCENARIO_RIGHT = new Vector3(1, 0, 0);
-
-function wrapAngle(angle: number): number {
-  return Math.atan2(Math.sin(angle), Math.cos(angle));
-}
+import { Quaternion, Vector3 } from "three";
 
 /**
- * Two-axis free orbit referenced to the scenario coordinate system.
+ * Free orbit about the scenario's fixed axes.
  *
- * Horizontal movement accumulates yaw around scenario Y. Vertical movement
- * accumulates pitch around scenario X. Pitch is composed before yaw so its
- * world-space axis does not rotate when the cube turns horizontally.
+ * One pointer sample is a single world rotation with rotation vector
+ * (vertical, horizontal, 0). Horizontal motion spins about scenario +Y and
+ * vertical motion spins about scenario +X. The increment is left-multiplied
+ * onto the live orientation, so the gesture never consults which face is in
+ * front and neither axis is conjugated by the other.
+ *
+ * An absolute yaw/pitch rebuild cannot do this: the two angles do not commute,
+ * so one of them is always carried by the other and the controls invert after
+ * half a turn.
  */
 export class CubeOrbit {
-  private yaw = 0;
-  private pitch = 0;
-  private readonly base: Quaternion;
-  private readonly yawRotation = new Quaternion();
-  private readonly pitchRotation = new Quaternion();
+  private readonly axis = new Vector3();
+  private readonly delta = new Quaternion();
 
-  constructor(initialOrientation: Quaternion) {
-    this.base = initialOrientation.clone();
+  constructor(_initialOrientation: Quaternion) {
+    // The engine passes the cube quaternion at startup. Samples apply to the
+    // quaternion given to rotate(); this argument is not a pose to rebuild.
   }
 
-  rotate(
-    target: Quaternion,
-    horizontalDelta: number,
-    verticalDelta: number,
-  ): Quaternion {
+  rotate(target: Quaternion, horizontalDelta: number, verticalDelta: number): Quaternion {
     if (!Number.isFinite(horizontalDelta) || !Number.isFinite(verticalDelta)) {
       return target;
     }
 
-    this.yaw = wrapAngle(this.yaw + horizontalDelta);
-    this.pitch = wrapAngle(this.pitch + verticalDelta);
+    const angle = Math.hypot(verticalDelta, horizontalDelta);
+    // A zero axis would make setFromAxisAngle write NaN into every later sample.
+    if (!(angle > 0)) return target;
 
-    this.yawRotation.setFromAxisAngle(SCENARIO_UP, this.yaw);
-    this.pitchRotation.setFromAxisAngle(SCENARIO_RIGHT, this.pitch);
-
-    // qPitch * qYaw keeps vertical gestures tied to scenario X even after
-    // horizontal turns. Rebuilding from the base preserves path reversibility.
-    return target
-      .copy(this.pitchRotation)
-      .multiply(this.yawRotation)
-      .multiply(this.base)
-      .normalize();
+    this.axis.set(verticalDelta / angle, horizontalDelta / angle, 0);
+    this.delta.setFromAxisAngle(this.axis, angle);
+    target.premultiply(this.delta);
+    target.normalize();
+    return target;
   }
 }
