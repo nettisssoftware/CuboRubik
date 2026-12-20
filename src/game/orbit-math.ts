@@ -1,25 +1,28 @@
 import { Quaternion, Vector3 } from "three";
 
+const SCENARIO_UP = new Vector3(0, 1, 0);
+const SCENARIO_RIGHT = new Vector3(1, 0, 0);
+
 /**
- * Free orbit about the scenario's fixed axes.
+ * Two-parameter orbit in the scenario reference frame.
  *
- * One pointer sample is a single world rotation with rotation vector
- * (vertical, horizontal, 0). Horizontal motion spins about scenario +Y and
- * vertical motion spins about scenario +X. The increment is left-multiplied
- * onto the live orientation, so the gesture never consults which face is in
- * front and neither axis is conjugated by the other.
+ * Orientation = yaw(world Y) * pitch(yaw-relative X) * initial orientation.
+ * Horizontal input stays on scenario Y. The vertical axis follows the
+ * horizontal orbit frame, never the cube's visible faces. Rebuilding from
+ * these two parameters removes the independent roll degree of freedom.
  *
- * An absolute yaw/pitch rebuild cannot do this: the two angles do not commute,
- * so one of them is always carried by the other and the controls invert after
- * half a turn.
+ * Yaw and pitch are intentionally unbounded, so complete revolutions remain
+ * possible. The same rotate() path is used by pointer input and inertia.
  */
 export class CubeOrbit {
-  private readonly axis = new Vector3();
-  private readonly delta = new Quaternion();
+  private readonly base: Quaternion;
+  private yaw = 0;
+  private pitch = 0;
+  private readonly yawRotation = new Quaternion();
+  private readonly pitchRotation = new Quaternion();
 
-  constructor(_initialOrientation: Quaternion) {
-    // The engine passes the cube quaternion at startup. Samples apply to the
-    // quaternion given to rotate(); this argument is not a pose to rebuild.
+  constructor(initialOrientation: Quaternion) {
+    this.base = initialOrientation.clone().normalize();
   }
 
   rotate(target: Quaternion, horizontalDelta: number, verticalDelta: number): Quaternion {
@@ -27,14 +30,15 @@ export class CubeOrbit {
       return target;
     }
 
-    const angle = Math.hypot(verticalDelta, horizontalDelta);
-    // A zero axis would make setFromAxisAngle write NaN into every later sample.
-    if (!(angle > 0)) return target;
+    if (horizontalDelta === 0 && verticalDelta === 0) return target;
 
-    this.axis.set(verticalDelta / angle, horizontalDelta / angle, 0);
-    this.delta.setFromAxisAngle(this.axis, angle);
-    target.premultiply(this.delta);
-    target.normalize();
+    this.yaw += horizontalDelta;
+    this.pitch += verticalDelta;
+
+    this.yawRotation.setFromAxisAngle(SCENARIO_UP, this.yaw);
+    this.pitchRotation.setFromAxisAngle(SCENARIO_RIGHT, this.pitch);
+
+    target.copy(this.yawRotation).multiply(this.pitchRotation).multiply(this.base).normalize();
     return target;
   }
 }
