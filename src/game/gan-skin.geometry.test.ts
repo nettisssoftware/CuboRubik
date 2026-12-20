@@ -106,7 +106,7 @@ describe("holgura y diámetro de los imanes laterales", () => {
         placement.cavityCenter,
         placement.direction,
       );
-      const gap = stickerBack - (local.center.z + radius);
+      const gap: number = stickerBack - (local.center.z + radius);
       assert.ok(Math.abs(gap - 0.10) < 1e-6, `esquina ${home}: holgura real ${gap}`);
     }
   });
