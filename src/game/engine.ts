@@ -48,6 +48,7 @@ import { createNucleoCore } from './nucleo-cube';
 import { createPanalMaterial } from './panal';
 import { FACE_HEX_GLOW } from './palette';
 import { createEscenario } from './escenario';
+import { CubeOrbit } from './orbit-math';
 
 export type Phase = 'ready' | 'scrambling' | 'playing' | 'won';
 
@@ -211,6 +212,7 @@ export class CubeEngine {
 
   private vTheta = 0;
   private vPhi = 0;
+  private readonly orbitController: CubeOrbit;
 
   private time = 0;
 
@@ -244,6 +246,7 @@ export class CubeEngine {
     this.camera = opts.camera;
     this.dom = opts.dom;
     this.hooks = opts.hooks;
+    this.orbitController = new CubeOrbit(this.cubeRoot.quaternion);
 
     this.systemReducedMotion =
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -1090,30 +1093,9 @@ export class CubeEngine {
   }
 
   private rotateCubeByAngles(horizontalAngle: number, verticalAngle: number) {
-    // Los gestos se interpretan en los ejes propios del cubo, no en los de
-    // la cámara ni en los ejes globales. Así la órbita no depende del ángulo
-    // de visión y un giro lateral conserva la orientación de la cara superior.
-    if (Math.abs(horizontalAngle) > 0.000001) {
-      this.tmpC
-        .set(0, 1, 0)
-        .applyQuaternion(this.cubeRoot.quaternion)
-        .normalize();
-      this.tmpQ.setFromAxisAngle(this.tmpC, horizontalAngle);
-      this.cubeRoot.quaternion.premultiply(this.tmpQ);
-    }
-
-    // Se recalcula el eje lateral después del giro horizontal para que los
-    // movimientos diagonales sigan una composición estable y predecible.
-    if (Math.abs(verticalAngle) > 0.000001) {
-      this.tmpB
-        .set(1, 0, 0)
-        .applyQuaternion(this.cubeRoot.quaternion)
-        .normalize();
-      this.tmpQ2.setFromAxisAngle(this.tmpB, verticalAngle);
-      this.cubeRoot.quaternion.premultiply(this.tmpQ2);
-    }
-
-    this.cubeRoot.quaternion.normalize();
+    // La órbita usa los ejes estables del escenario y reconstruye la orientación
+    // desde una base fija. Así los gestos inversos se cancelan sin acumular roll.
+    this.orbitController.rotate(this.cubeRoot.quaternion, horizontalAngle, verticalAngle);
   }
   private updateCubeOrbit(dt: number) {
     if (this.orbiting) return;

@@ -12,7 +12,7 @@
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/game/cube-math.test.ts src/game/gan-skin.geometry.test.ts src/game/imanes.geometry.test.ts src/game/panal.test.ts",
+    "test": "node --experimental-strip-types --test src/game/cube-math.test.ts src/game/orbit-math.test.ts src/game/gan-skin.geometry.test.ts src/game/imanes.geometry.test.ts src/game/panal.test.ts",
     "lint": "eslint .",
     "format": "prettier --write ."
   },
