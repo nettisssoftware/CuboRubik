@@ -1090,29 +1090,31 @@ export class CubeEngine {
   }
 
   private rotateCubeByAngles(horizontalAngle: number, verticalAngle: number) {
-    // El giro horizontal usa siempre el eje Y global: así no hereda la
-    // inclinación de la cámara y no ladea involuntariamente la cara superior.
-    this.tmpC.set(0, 1, 0);
+    // Los gestos se interpretan en los ejes propios del cubo, no en los de
+    // la cámara ni en los ejes globales. Así la órbita no depende del ángulo
+    // de visión y un giro lateral conserva la orientación de la cara superior.
+    if (Math.abs(horizontalAngle) > 0.000001) {
+      this.tmpC
+        .set(0, 1, 0)
+        .applyQuaternion(this.cubeRoot.quaternion)
+        .normalize();
+      this.tmpQ.setFromAxisAngle(this.tmpC, horizontalAngle);
+      this.cubeRoot.quaternion.premultiply(this.tmpQ);
+    }
 
-    // El giro vertical sigue el eje derecho de la cámara para conservar
-    // una inclinación intuitiva desde la perspectiva actual.
-    this.camera.getWorldDirection(this.tmpA);
-    this.tmpB
-      .set(0, 1, 0)
-      .applyQuaternion(this.camera.quaternion)
-      .normalize();
-    this.tmpB.crossVectors(this.tmpA, this.tmpB).normalize();
+    // Se recalcula el eje lateral después del giro horizontal para que los
+    // movimientos diagonales sigan una composición estable y predecible.
+    if (Math.abs(verticalAngle) > 0.000001) {
+      this.tmpB
+        .set(1, 0, 0)
+        .applyQuaternion(this.cubeRoot.quaternion)
+        .normalize();
+      this.tmpQ2.setFromAxisAngle(this.tmpB, verticalAngle);
+      this.cubeRoot.quaternion.premultiply(this.tmpQ2);
+    }
 
-    this.tmpQ.setFromAxisAngle(this.tmpC, horizontalAngle);
-    this.tmpQ2.setFromAxisAngle(this.tmpB, verticalAngle);
-
-    // Ambos ejes se aplican en espacio mundial; la inercia reutiliza
-    // exactamente esta misma función y, por tanto, mantiene el mismo criterio.
-    this.cubeRoot.quaternion.premultiply(this.tmpQ);
-    this.cubeRoot.quaternion.premultiply(this.tmpQ2);
     this.cubeRoot.quaternion.normalize();
   }
-
   private updateCubeOrbit(dt: number) {
     if (this.orbiting) return;
 
