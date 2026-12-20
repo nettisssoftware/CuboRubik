@@ -1,48 +1,55 @@
 import { Quaternion, Vector3 } from "three";
 
 /**
- * Applies orbit gestures around the camera's screen-space axes.
+ * World-space orbit law.
  *
- * Horizontal input always rotates around camera-up; vertical input always
- * rotates around camera-right. The axes do not depend on the cube orientation,
- * so previous cube rotations cannot reverse the direction of a later gesture.
+ * The environment axes are immutable:
+ * - Y is the world's vertical axis.
+ * - X is the world's horizontal axis.
+ *
+ * The cube orientation is reconstructed from two independent angles:
+ * yaw around world Y and pitch around world X. No accumulated 3D delta is
+ * applied, so an unwanted roll component cannot build up over time.
  */
 export class CubeOrbit {
-  private readonly screenRight = new Vector3(1, 0, 0);
-  private readonly screenUp = new Vector3(0, 1, 0);
-  private readonly horizontalRotation = new Quaternion();
-  private readonly verticalRotation = new Quaternion();
-  private readonly delta = new Quaternion();
+  private yaw = 0;
+  private pitch = 0;
+
+  private readonly worldUp = new Vector3(0, 1, 0);
+  private readonly worldRight = new Vector3(1, 0, 0);
+  private readonly yawRotation = new Quaternion();
+  private readonly pitchRotation = new Quaternion();
 
   rotate(
     target: Quaternion,
     horizontalDelta: number,
     verticalDelta: number,
-    cameraOrientation: Quaternion,
   ): Quaternion {
     if (
       !Number.isFinite(horizontalDelta) ||
-      !Number.isFinite(verticalDelta) ||
-      !Number.isFinite(cameraOrientation.x) ||
-      !Number.isFinite(cameraOrientation.y) ||
-      !Number.isFinite(cameraOrientation.z) ||
-      !Number.isFinite(cameraOrientation.w)
+      !Number.isFinite(verticalDelta)
     ) {
       return target;
     }
 
     if (horizontalDelta === 0 && verticalDelta === 0) return target;
 
-    this.screenRight.set(1, 0, 0).applyQuaternion(cameraOrientation).normalize();
-    this.screenUp.set(0, 1, 0).applyQuaternion(cameraOrientation).normalize();
+    // Keep the angles bounded without changing their absolute directions.
+    this.yaw = wrapAngle(this.yaw + horizontalDelta);
+    this.pitch = wrapAngle(this.pitch + verticalDelta);
 
-    this.horizontalRotation.setFromAxisAngle(this.screenUp, horizontalDelta);
-    this.verticalRotation.setFromAxisAngle(this.screenRight, verticalDelta);
+    this.yawRotation.setFromAxisAngle(this.worldUp, this.yaw);
+    this.pitchRotation.setFromAxisAngle(this.worldRight, this.pitch);
 
-    // Compose both screen-space movements, then apply them in world space.
-    this.delta.copy(this.verticalRotation).multiply(this.horizontalRotation);
-    target.premultiply(this.delta).normalize();
+    // Fixed world-axis composition: yaw * pitch. The cube never defines
+    // the axes, and no third (roll) angle exists in this controller.
+    target.copy(this.yawRotation).multiply(this.pitchRotation).normalize();
 
     return target;
   }
+}
+
+function wrapAngle(angle: number): number {
+  const fullTurn = Math.PI * 2;
+  return ((angle % fullTurn) + fullTurn) % fullTurn;
 }

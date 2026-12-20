@@ -1093,15 +1093,11 @@ export class CubeEngine {
   }
 
   private rotateCubeByAngles(horizontalAngle: number, verticalAngle: number) {
-    // Los gestos se aplican sobre los ejes de pantalla de la cámara,
-    // independientes de la orientación acumulada del cubo.
-    this.camera.updateMatrixWorld(true);
-    this.camera.getWorldQuaternion(this.tmpQ2);
+    // La órbita obedece los ejes absolutos del mundo, nunca la cámara ni el cubo.
     this.orbitController.rotate(
       this.cubeRoot.quaternion,
       horizontalAngle,
       verticalAngle,
-      this.tmpQ2,
     );
   }
   private updateCubeOrbit(dt: number) {
