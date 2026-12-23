@@ -1396,36 +1396,41 @@ export class CubeEngine {
   }
 
   private buildLights(scene: Scene) {
-    const amb = new AmbientLight('#ffffff', 0.88);
-    const hemi = new HemisphereLight('#ffffff', '#ffffff', 0.88);
+    // Solo shadowLight proyecta sombra. Ambiente y relleno se quedan bajos
+    // para que esa sombra se lea en el plástico y en el suelo.
+    const amb = new AmbientLight('#ffffff', 0.34);
+    const hemi = new HemisphereLight('#f7fbff', '#d5dee8', 0.42);
 
-    this.cameraLight = new DirectionalLight('#ffffff', 0.9);
+    this.cameraLight = new DirectionalLight('#ffffff', 0.46);
     this.cameraLight.position.set(0, 0, 1); // Un poco adelante de la cámara
     this.camera.add(this.cameraLight); // La luz permanece como hija de la cámara.
     scene.add(this.camera); // La cámara debe estar en la escena
 
-    const fill = new DirectionalLight('#9fdfff', 0.38);
+    const fill = new DirectionalLight('#9fdfff', 0.2);
     fill.position.set(-7, 3.2, -4);
 
-    const rim = new DirectionalLight('#ffb25a', 0.38);
+    const rim = new DirectionalLight('#ffb25a', 0.22);
     rim.position.set(-2, 4, -8);
 
-    const shadowLight = new DirectionalLight('#ffffff', 0.38);
-    shadowLight.position.set(5, 35, 7);
-    shadowLight.target.position.set(0, 17, 0);
+    // El cubo está en y = -1, el suelo en y = -3.5 y el techo en y = 3.5.
+    // La luz queda dentro de la sala, mirando al cubo. El frustum cubre el cubo
+    // y la sombra que cae en el suelo, no toda la habitación.
+    const shadowLight = new DirectionalLight('#ffffff', 1.45);
+    shadowLight.position.set(2.4, 3.05, 2.8);
+    shadowLight.target.position.set(0, -1, 0);
     shadowLight.castShadow = true;
     shadowLight.shadow.mapSize.width = 2048;
     shadowLight.shadow.mapSize.height = 2048;
-    shadowLight.shadow.camera.left = -26;
-    shadowLight.shadow.camera.right = 26;
-    shadowLight.shadow.camera.top = 26;
-    shadowLight.shadow.camera.bottom = -26;
-    shadowLight.shadow.camera.near = 0.1;
-    shadowLight.shadow.camera.far = 80;
+    shadowLight.shadow.camera.left = -6.5;
+    shadowLight.shadow.camera.right = 6.5;
+    shadowLight.shadow.camera.top = 6.5;
+    shadowLight.shadow.camera.bottom = -6.5;
+    shadowLight.shadow.camera.near = 1;
+    shadowLight.shadow.camera.far = 16;
     shadowLight.shadow.camera.updateProjectionMatrix();
-    shadowLight.shadow.bias = -0.0005;
-    shadowLight.shadow.normalBias = 0.02;
-    shadowLight.shadow.radius = 3;
+    shadowLight.shadow.bias = -0.00035;
+    shadowLight.shadow.normalBias = 0.018;
+    shadowLight.shadow.radius = 2;
 
     scene.add(shadowLight.target);
     this.owned.push(shadowLight.target);
