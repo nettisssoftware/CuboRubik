@@ -49,12 +49,14 @@ const CORNER_CAVITY_ALONG = (CORNER_CAVITY_OUTER + CORNER_CAVITY_INNER) / 2;
 const CORNER_MAGNET_ALONG = CORNER_MOUTH - MAGNET_RECESS - CORNER_MAGNET_LENGTH / 2;
 
 /**
- * Sitúa el centro del canal sobre la bisectriz de 45° del plano lateral local
- * YZ: |Y| = |Z|. Solo se desplaza el centro; el eje de la barra permanece intacto.
- * Z conserva la holgura radial maestra respecto al reverso del sticker.
+ * Z es la profundidad bajo el plano exterior del sticker anfitrión y conserva
+ * la holgura radial respecto a su reverso. El sticker vecino no está en Y = 0:
+ * está en Y = FACE_OFFSET. Y = FACE_OFFSET + Z deja el centro a la misma
+ * distancia de ambos planos, en la bisectriz de 45°. El eje no se mueve.
  */
 const EDGE_CHANNEL_Z = STICKER_BACK_Z - MAGNET_STICKER_CLEARANCE - MAGNET_RADIUS;
-const EDGE_CHANNEL_LOCAL = new Vector3(0, Math.abs(EDGE_CHANNEL_Z), EDGE_CHANNEL_Z);
+const EDGE_CHANNEL_Y = FACE_OFFSET + EDGE_CHANNEL_Z;
+const EDGE_CHANNEL_LOCAL = new Vector3(0, EDGE_CHANNEL_Y, EDGE_CHANNEL_Z);
 
 export type MagneticPlacement = {
   axis: Axis;
