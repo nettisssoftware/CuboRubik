@@ -1,135 +1,161 @@
 import {
-  BufferGeometry, CanvasTexture, CircleGeometry, CylinderGeometry, DoubleSide,
-  Group, Mesh, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace,
+  BufferGeometry,
+  CircleGeometry,
+  Color,
+  CylinderGeometry,
+  DoubleSide,
+  Group,
+  Mesh,
+  MeshPhysicalMaterial,
+  Vector3,
 } from 'three';
 
 export type EscenarioBuild = {
   group: Group;
   geometries: BufferGeometry[];
-  materials: MeshStandardMaterial[];
-  textures: CanvasTexture[];
+  materials: MeshPhysicalMaterial[];
+  textures: [];
 };
 
 const ROOM_RADIUS = 11.2;
 const FLOOR_Y = -3.5;
 const CEILING_Y = 3.5;
 const ROOM_HEIGHT = CEILING_Y - FLOOR_Y;
+const CURVE_SEGMENTS = 256;
 
-function createHoneycombTexture(): CanvasTexture {
-  const canvas = document.createElement('canvas');
-  // La proporción coincide con la proporción física del cilindro (circunferencia/altura).
-  canvas.width = 4096;
-  canvas.height = 408;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('No se pudo crear la textura geométrica del escenario.');
+const OCEAN = new Color('#0A6E90');
+const SKY = new Color('#7EC8EA');
+const MIST = new Color('#F4F8FB');
 
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.strokeStyle = '#91c9e8';
-  ctx.lineWidth = 2.4;
+const OCEAN_CENTER = new Vector3(-8.2, -2.4, -5.6);
+const SKY_CENTER = new Vector3(8.4, 2.6, -4.2);
+const MIST_CENTER = new Vector3(0.4, 1.8, 7.2);
 
-  // 120 columnas crean una repetición horizontal continua alrededor del cilindro.
-  const stepX = canvas.width / 120;
-  const radius = stepX / Math.sqrt(3);
-  const stepY = 1.5 * radius;
-  const rows = Math.ceil(canvas.height / stepY) + 2;
-
-  for (let row = -1; row < rows; row++) {
-    const y = row * stepY;
-    const offsetX = row % 2 === 0 ? 0 : stepX / 2;
-    for (let col = -1; col <= 120; col++) {
-      const x = col * stepX + offsetX;
-      ctx.beginPath();
-      for (let side = 0; side < 6; side++) {
-        const angle = Math.PI / 6 + (side * Math.PI) / 3;
-        const px = x + Math.cos(angle) * radius;
-        const py = y + Math.sin(angle) * radius;
-        if (side === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.stroke();
-    }
+function replaceShaderChunk(source: string, chunk: string, replacement: string, stage: string): string {
+  if (!source.includes(chunk)) {
+    throw new Error(`[Escenario] No se encontró ${chunk} en el shader ${stage}.`);
   }
-
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.wrapS = RepeatWrapping;
-  texture.needsUpdate = true;
-  return texture;
+  return source.replace(chunk, replacement);
 }
 
-function createFloorGradient(): CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 1024;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('No se pudo crear el degradado del suelo.');
+/** Un solo campo de color en el mundo: pared, suelo y techo comparten el mismo degradado. */
+function createMeshGradientMaterial(): MeshPhysicalMaterial {
+  const material = new MeshPhysicalMaterial({
+    color: '#d7eaf3',
+    roughness: 0.46,
+    metalness: 0,
+    clearcoat: 0.18,
+    clearcoatRoughness: 0.34,
+    sheen: 0.62,
+    sheenRoughness: 0.4,
+    sheenColor: '#f7fbff',
+    specularIntensity: 0.32,
+    ior: 1.45,
+    envMapIntensity: 0.42,
+    side: DoubleSide,
+    dithering: true,
+  });
+  material.name = 'escenario-mesh-gradient';
+  material.customProgramCacheKey = () => 'escenario-mesh-gradient-v1';
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.escenarioOcean = { value: OCEAN };
+    shader.uniforms.escenarioSky = { value: SKY };
+    shader.uniforms.escenarioMist = { value: MIST };
+    shader.uniforms.escenarioOceanCenter = { value: OCEAN_CENTER };
+    shader.uniforms.escenarioSkyCenter = { value: SKY_CENTER };
+    shader.uniforms.escenarioMistCenter = { value: MIST_CENTER };
 
-  const gradient = ctx.createRadialGradient(512, 512, 40, 512, 512, 512);
-  gradient.addColorStop(0, '#d6ecf6');
-  gradient.addColorStop(0.48, '#fee7bb');
-  gradient.addColorStop(1, '#31cdff');
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, 1024, 1024);
+    shader.vertexShader = replaceShaderChunk(
+      shader.vertexShader,
+      '#include <common>',
+      '#include <common>\nvarying vec3 vEscenarioWorld;',
+      'vertex',
+    );
+    shader.vertexShader = replaceShaderChunk(
+      shader.vertexShader,
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nvEscenarioWorld = (modelMatrix * vec4(position, 1.0)).xyz;',
+      'vertex',
+    );
 
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.needsUpdate = true;
-  return texture;
+    shader.fragmentShader = replaceShaderChunk(
+      shader.fragmentShader,
+      '#include <common>',
+      `#include <common>
+uniform vec3 escenarioOcean;
+uniform vec3 escenarioSky;
+uniform vec3 escenarioMist;
+uniform vec3 escenarioOceanCenter;
+uniform vec3 escenarioSkyCenter;
+uniform vec3 escenarioMistCenter;
+varying vec3 vEscenarioWorld;
+
+float escenarioWeight(vec3 p, vec3 center, float sigma) {
+  vec3 d = p - center;
+  return exp(-dot(d, d) / (sigma * sigma));
 }
 
-/** Entorno cilíndrico con panales planos; la iluminación permanece en CubeEngine. */
+vec3 escenarioMeshGradient(vec3 p) {
+  float wOcean = escenarioWeight(p, escenarioOceanCenter, 14.5);
+  float wSky = escenarioWeight(p, escenarioSkyCenter, 14.5);
+  float wMist = escenarioWeight(p, escenarioMistCenter, 13.5);
+  float sum = wOcean + wSky + wMist;
+  return (escenarioOcean * wOcean + escenarioSky * wSky + escenarioMist * wMist) / sum;
+}`,
+      'fragment',
+    );
+    shader.fragmentShader = replaceShaderChunk(
+      shader.fragmentShader,
+      '#include <color_fragment>',
+      '#include <color_fragment>\n\tdiffuseColor.rgb = escenarioMeshGradient(vEscenarioWorld);',
+      'fragment',
+    );
+  };
+  return material;
+}
+
+/** Sala cilíndrica con un mesh gradient continuo. La iluminación permanece en CubeEngine. */
 export function createEscenario(): EscenarioBuild {
   const group = new Group();
   group.name = 'escenario-cilindrico';
   const geometries: BufferGeometry[] = [];
-  const materials: MeshStandardMaterial[] = [];
-  const textures: CanvasTexture[] = [];
+  const material = createMeshGradientMaterial();
 
-  const wallTexture = createHoneycombTexture();
-  const floorTexture = createFloorGradient();
-  textures.push(wallTexture, floorTexture);
-
-  const wallMaterial = new MeshStandardMaterial({
-    color: '#ffffff', map: wallTexture, roughness: 0.88, metalness: 0, side: DoubleSide,
-  });
-  const floorMaterial = new MeshStandardMaterial({
-    color: '#ffffff', map: floorTexture, roughness: 0.76, metalness: 0.04, side: DoubleSide,
-  });
-  const ceilingMaterial = new MeshStandardMaterial({
-    color: '#ffffff', roughness: 0.86, metalness: 0, side: DoubleSide,
-  });
-  materials.push(wallMaterial, floorMaterial, ceilingMaterial);
-
-  const wallGeometry = new CylinderGeometry(ROOM_RADIUS, ROOM_RADIUS, ROOM_HEIGHT, 192, 1, true);
+  const wallGeometry = new CylinderGeometry(
+    ROOM_RADIUS,
+    ROOM_RADIUS,
+    ROOM_HEIGHT,
+    CURVE_SEGMENTS,
+    1,
+    true,
+  );
   geometries.push(wallGeometry);
-  const wall = new Mesh(wallGeometry, wallMaterial);
-  wall.name = 'escenario-pared-cilindrica-panal';
+  const wall = new Mesh(wallGeometry, material);
+  wall.name = 'escenario-pared-cilindrica';
   wall.position.y = (FLOOR_Y + CEILING_Y) / 2;
   wall.castShadow = false;
   wall.receiveShadow = false;
   group.add(wall);
 
-  const floorGeometry = new CircleGeometry(ROOM_RADIUS, 192);
+  const floorGeometry = new CircleGeometry(ROOM_RADIUS, CURVE_SEGMENTS);
   geometries.push(floorGeometry);
-  const floor = new Mesh(floorGeometry, floorMaterial);
-  floor.name = 'escenario-suelo-azul-degradado';
+  const floor = new Mesh(floorGeometry, material);
+  floor.name = 'escenario-suelo';
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = FLOOR_Y;
   floor.castShadow = false;
   floor.receiveShadow = true;
   group.add(floor);
 
-  const ceilingGeometry = new CircleGeometry(ROOM_RADIUS, 192);
+  const ceilingGeometry = new CircleGeometry(ROOM_RADIUS, CURVE_SEGMENTS);
   geometries.push(ceilingGeometry);
-  const ceiling = new Mesh(ceilingGeometry, ceilingMaterial);
-  ceiling.name = 'escenario-techo-blanco';
+  const ceiling = new Mesh(ceilingGeometry, material);
+  ceiling.name = 'escenario-techo';
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.y = CEILING_Y;
   ceiling.castShadow = false;
   ceiling.receiveShadow = false;
   group.add(ceiling);
 
-  return { group, geometries, materials, textures };
+  return { group, geometries, materials: [material], textures: [] };
 }
