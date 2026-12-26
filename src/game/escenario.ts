@@ -23,9 +23,9 @@ const CEILING_Y = 3.5;
 const ROOM_HEIGHT = CEILING_Y - FLOOR_Y;
 const CURVE_SEGMENTS = 256;
 
-const OCEAN = new Color('#0A6E90');
-const SKY = new Color('#7EC8EA');
-const MIST = new Color('#F4F8FB');
+const OCEAN = new Color('#7f63ff');
+const SKY = new Color('#0200ff');
+const MIST = new Color('#0200ff');
 
 const OCEAN_CENTER = new Vector3(-8.2, -2.4, -5.6);
 const SKY_CENTER = new Vector3(8.4, 2.6, -4.2);
