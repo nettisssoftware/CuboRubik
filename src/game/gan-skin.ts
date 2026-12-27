@@ -27,7 +27,7 @@ export type GanGeos = {
 };
 
 const SIZE = 0.94; // Silueta compartida por el cuerpo y el sticker
-const DEPTH = 0.65; // Profundidad del cuerpo negro
+const DEPTH = 0.67; // Profundidad del cuerpo negro
 const R = 0.2; // Radio de las esquinas redondeadas
 const SAG = 0.18; // Profundidad del "mordisco" cóncavo de las aristas
 const CORNER_RADIUS = 0.04; // Radio uniforme de las esquinas
