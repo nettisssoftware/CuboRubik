@@ -1093,7 +1093,8 @@ export class CubeEngine {
   }
 
   private rotateCubeByAngles(horizontalAngle: number, verticalAngle: number) {
-    // La órbita obedece los ejes absolutos del mundo, nunca la cámara ni el cubo.
+    // El gesto se aplica sobre los ejes de la pantalla (X e Y de la sala),
+    // encima de la orientación actual, para que arriba y los lados no se inviertan.
     this.orbitController.rotate(
       this.cubeRoot.quaternion,
       horizontalAngle,

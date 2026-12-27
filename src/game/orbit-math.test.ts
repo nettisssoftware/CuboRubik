@@ -6,6 +6,7 @@ import { CubeOrbit } from "./orbit-math.ts";
 const EPSILON = 1e-7;
 const WORLD_UP = new Vector3(0, 1, 0);
 const WORLD_RIGHT = new Vector3(1, 0, 0);
+const FACING = new Vector3(0, 0, 1);
 
 function rotation(axis: Vector3, angle: number) {
   return new Quaternion().setFromAxisAngle(axis, angle);
@@ -18,7 +19,14 @@ function assertSameOrientation(actual: Quaternion, expected: Quaternion) {
   );
 }
 
-test("horizontal input always rotates around immutable world Y", () => {
+function facingMotion(before: Quaternion, after: Quaternion) {
+  const local = FACING.clone().applyQuaternion(before.clone().invert());
+  const start = local.clone().applyQuaternion(before);
+  const end = local.applyQuaternion(after);
+  return end.sub(start);
+}
+
+test("horizontal input rotates around world Y", () => {
   const orbit = new CubeOrbit();
   const target = new Quaternion();
 
@@ -28,7 +36,7 @@ test("horizontal input always rotates around immutable world Y", () => {
   assertSameOrientation(target, rotation(WORLD_UP, 0.5));
 });
 
-test("vertical input always rotates around immutable world X", () => {
+test("vertical input rotates around world X", () => {
   const orbit = new CubeOrbit();
   const target = new Quaternion();
 
@@ -38,50 +46,38 @@ test("vertical input always rotates around immutable world X", () => {
   assertSameOrientation(target, rotation(WORLD_RIGHT, -0.45));
 });
 
-test("combined gestures reconstruct a yaw-pitch orientation without accumulated roll", () => {
-  const orbit = new CubeOrbit();
-  const target = new Quaternion();
-  const path: [number, number][] = [
+test("a gesture keeps the screen direction after the cube has been turned", () => {
+  const step = 0.05;
+  const setups: Array<[number, number]> = [
     [Math.PI / 2, 0],
-    [0, Math.PI / 2],
+    [-Math.PI / 2, 0],
     [Math.PI, 0],
-    [0, -Math.PI],
-    [-Math.PI * 1.5, Math.PI * 2],
-    [0.83, -1.17],
-    [-2.4, 0.62],
+    [0, Math.PI / 2],
+    [0, -Math.PI / 2],
+    [0, Math.PI],
+    [Math.PI / 2, -0.8],
   ];
 
-  let yaw = 0;
-  let pitch = 0;
-
-  for (const [horizontal, vertical] of path) {
-    yaw += horizontal;
-    pitch += vertical;
+  for (const [horizontal, vertical] of setups) {
+    const orbit = new CubeOrbit();
+    const target = new Quaternion();
     orbit.rotate(target, horizontal, vertical);
+    const before = target.clone();
 
-    const expected = rotation(WORLD_UP, yaw).multiply(
-      rotation(WORLD_RIGHT, pitch),
-    );
-    assertSameOrientation(target, expected);
+    orbit.rotate(target, 0, -step);
+    const up = facingMotion(before, target);
+    assert.ok(up.y > step * 0.9, `finger up moved ${up.y} after ${horizontal}, ${vertical}`);
+    assert.ok(Math.abs(up.x) < step * 0.05, `finger up drifted sideways ${up.x}`);
+
+    target.copy(before);
+    orbit.rotate(target, step, 0);
+    const right = facingMotion(before, target);
+    assert.ok(right.x > step * 0.9, `finger right moved ${right.x}`);
+    assert.ok(Math.abs(right.y) < step * 0.05, `finger right drifted vertically ${right.y}`);
   }
 });
 
-test("horizontal and vertical gestures remain independent regardless of their order", () => {
-  const firstOrbit = new CubeOrbit();
-  const secondOrbit = new CubeOrbit();
-  const first = new Quaternion();
-  const second = new Quaternion();
-
-  firstOrbit.rotate(first, 1.2, 0);
-  firstOrbit.rotate(first, 0, -0.8);
-
-  secondOrbit.rotate(second, 0, -0.8);
-  secondOrbit.rotate(second, 1.2, 0);
-
-  assertSameOrientation(first, second);
-});
-
-test("repeated full turns remain normalized and preserve fixed world axes", () => {
+test("repeated turns stay normalized", () => {
   const orbit = new CubeOrbit();
   const target = new Quaternion();
 
@@ -90,13 +86,6 @@ test("repeated full turns remain normalized and preserve fixed world axes", () =
   }
 
   assert.ok(Math.abs(target.length() - 1) < EPSILON);
-
-  const yaw = ((500 * 0.17) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-  const pitch = ((500 * -0.11) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-  const expected = rotation(WORLD_UP, yaw).multiply(
-    rotation(WORLD_RIGHT, pitch),
-  );
-  assertSameOrientation(target, expected);
 });
 
 test("zero and non-finite input does not alter orientation", () => {

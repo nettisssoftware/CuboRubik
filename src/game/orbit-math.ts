@@ -1,20 +1,15 @@
 import { Quaternion, Vector3 } from "three";
 
 /**
- * World-space orbit law.
+ * Screen-stable orbit.
  *
- * The environment axes are immutable:
- * - Y is the world's vertical axis.
- * - X is the world's horizontal axis.
- *
- * The cube orientation is reconstructed from two independent angles:
- * yaw around world Y and pitch around world X. No accumulated 3D delta is
- * applied, so an unwanted roll component cannot build up over time.
+ * The camera stays on the world's Z axis, so the screen axes are the room axes:
+ * horizontal gestures rotate around world Y and vertical gestures around world X.
+ * Each delta is applied to the orientation the cube already has. Rebuilding the
+ * pose from two absolute angles made the vertical axis swing toward the camera
+ * after a horizontal turn, so an upward drag rolled the cube or reversed it.
  */
 export class CubeOrbit {
-  private yaw = 0;
-  private pitch = 0;
-
   private readonly worldUp = new Vector3(0, 1, 0);
   private readonly worldRight = new Vector3(1, 0, 0);
   private readonly yawRotation = new Quaternion();
@@ -34,22 +29,14 @@ export class CubeOrbit {
 
     if (horizontalDelta === 0 && verticalDelta === 0) return target;
 
-    // Keep the angles bounded without changing their absolute directions.
-    this.yaw = wrapAngle(this.yaw + horizontalDelta);
-    this.pitch = wrapAngle(this.pitch + verticalDelta);
+    this.pitchRotation.setFromAxisAngle(this.worldRight, verticalDelta);
+    this.yawRotation.setFromAxisAngle(this.worldUp, horizontalDelta);
 
-    this.yawRotation.setFromAxisAngle(this.worldUp, this.yaw);
-    this.pitchRotation.setFromAxisAngle(this.worldRight, this.pitch);
-
-    // Fixed world-axis composition: yaw * pitch. The cube never defines
-    // the axes, and no third (roll) angle exists in this controller.
-    target.copy(this.yawRotation).multiply(this.pitchRotation).normalize();
+    // Left-multiply: the new gesture uses the screen axes, not the cube's axes.
+    target.premultiply(this.pitchRotation);
+    target.premultiply(this.yawRotation);
+    target.normalize();
 
     return target;
   }
-}
-
-function wrapAngle(angle: number): number {
-  const fullTurn = Math.PI * 2;
-  return ((angle % fullTurn) + fullTurn) % fullTurn;
 }
