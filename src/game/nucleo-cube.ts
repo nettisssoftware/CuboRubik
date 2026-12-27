@@ -16,7 +16,7 @@ import {
  */
 
 /** Debe coincidir con SPACING en engine.ts. */
-export const CUBE_SPACING = 1.03;
+export const CUBE_SPACING = 1.05;
 
 /** Debe coincidir con SIZE / 2 de gan-skin (SIZE = 0.94). */
 export const FACE_OFFSET = 0.47;
