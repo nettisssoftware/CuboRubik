@@ -43,13 +43,13 @@ export class Mascota{
   if(this.disposed)return;const d=clamp(dt,0,.05);this.elapsed+=d;
   this.expressionTimer=Math.max(0,this.expressionTimer-d);if(!this.expressionTimer&&this.expression!==this.returnExpression)this.setExpression(this.returnExpression,0);
   this.attention=Math.max(0,this.attention-d);
-  if(this.pointerGaze)this.gazeTarget=this.pointerGaze;else if(!this.attention&&--this.idleTimer<=0)this.chooseIdle();
+  if(this.pointerGaze)this.gazeTarget=this.pointerGaze;else if(!this.attention){this.idleTimer-=d;if(this.idleTimer<=0)this.chooseIdle();}
   this.gaze.x=smooth(this.gaze.x,this.gazeTarget.x,5.5,d);this.gaze.y=smooth(this.gaze.y,this.gazeTarget.y,5.5,d);
   this.tilt=smooth(this.tilt,this.tiltTarget,3.2,d);this.nod=smooth(this.nod,this.nodTarget,3.5,d);this.bounce=smooth(this.bounce,this.bounceTarget,2.8,d);
   if(!this.reducedMotion){this.root.position.y=Y+Math.sin(this.elapsed*1.15)*.012+Math.sin(this.elapsed*1.7)*.012+this.bounce;this.head.rotation.z=this.tilt+Math.sin(this.elapsed*.8)*.009;this.head.rotation.x=this.nod;}
   else{this.root.position.y=Y;this.head.rotation.set(this.nod,0,this.tilt);}
   this.leftEye.rotation.y=this.rightEye.rotation.y=this.gaze.x*.18;this.leftEye.rotation.x=this.rightEye.rotation.x=-this.gaze.y*.14;
-  this.updateBlink(d);const sy=1-this.blink*.96-(this.expression==='effort'&&this.expressionTimer?.18:0);
+  this.updateBlink(d);const effortSquash=this.expression==='effort'&&this.expressionTimer>0?0.18:0;const sy=1-this.blink*.96-effortSquash;
   this.leftEye.scale.y=this.rightEye.scale.y=sy;
  }
  private updateBlink(d:number){
