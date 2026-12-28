@@ -48,6 +48,7 @@ import { createNucleoCore } from './nucleo-cube';
 import { createPanalMaterial } from './panal';
 import { FACE_HEX_GLOW } from './palette';
 import { createEscenario } from './escenario';
+import { Mascota } from './mascota';
 import { CubeOrbit } from './orbit-math';
 
 export type Phase = 'ready' | 'scrambling' | 'playing' | 'won';
@@ -165,6 +166,7 @@ class Sfx {
 
 export class CubeEngine {
   readonly cubeRoot = new Group();
+  private readonly mascota = new Mascota();
 
   private readonly pieces: Piece[];
   private readonly camera: PerspectiveCamera;
@@ -216,7 +218,7 @@ export class CubeEngine {
 
   private time = 0;
 
-  private pointers = new Map<number, { x: number; y: number; travel: number }>();
+  private pointers = new Map<number, { x: number; y: number; travel: number; startedAt: number }>();
 
   private mode: 'none' | 'pending' | 'slice' | 'orbit' | 'pinch' = 'none';
 
@@ -310,6 +312,8 @@ export class CubeEngine {
     this.mats.push(...escenario.materials, ...escenario.textures);
 
     this.buildLights(opts.scene);
+    opts.scene.add(this.mascota.root);
+    this.owned.push(this.mascota.root);
     opts.scene.add(this.cubeRoot);
     this.owned.push(this.cubeRoot);
 
@@ -364,6 +368,7 @@ export class CubeEngine {
     this.time += d;
     this.updateCubeOrbit(d);
     this.updateMotion(d);
+    this.mascota.update(d);
 
     // El cubo queda a 1 unidad del suelo (su base está a y=-2.5).
     this.cubeRoot.position.y = -1;
@@ -487,6 +492,7 @@ export class CubeEngine {
       x: e.clientX,
       y: e.clientY,
       travel: 0,
+      startedAt: performance.now(),
     });
 
     this.vTheta = 0;
@@ -596,6 +602,9 @@ export class CubeEngine {
     if (!p) return;
 
     if (this.pointers.size === 0) {
+      if (e.button === 0 && p.travel <= 8 && performance.now() - p.startedAt <= 450) {
+        this.mascota.reactToTap();
+      }
       if (this.mode === 'slice') this.releaseSlice();
 
       this.mode = 'none';
@@ -652,6 +661,7 @@ export class CubeEngine {
     }
     this.logoTexture.dispose();
     this.sfx.dispose();
+    this.mascota.dispose();
 
     // La luz pertenece a esta instancia del motor, aunque sea hija de la cámara.
     // Se retira al destruir el motor, pero permanece unida a la cámara durante su vida útil.
@@ -1394,6 +1404,7 @@ export class CubeEngine {
 
   public setReducedMotion(enabled: boolean) {
     this.reduced = this.systemReducedMotion || enabled;
+    this.mascota.setReducedMotion(this.reduced);
   }
 
   private buildLights(scene: Scene) {
