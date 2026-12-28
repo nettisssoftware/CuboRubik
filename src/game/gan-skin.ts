@@ -1,4 +1,5 @@
 import {
+  BufferAttribute,
   BufferGeometry,
   Euler,
   ExtrudeGeometry,
@@ -22,7 +23,7 @@ export type GanGeos = {
     cornerA: BufferGeometry;
     cornerB: BufferGeometry;
   };
-  sticker: Record<TileKind, ExtrudeGeometry>;
+  sticker: Record<TileKind, BufferGeometry>;
   all: BufferGeometry[];
 };
 
@@ -30,11 +31,15 @@ const SIZE = 0.94; // Silueta compartida por el cuerpo y el sticker
 const DEPTH = 0.65; // Profundidad del cuerpo negro
 const R = 0.2; // Radio de las esquinas redondeadas
 const SAG = 0.18; // Profundidad del "mordisco" cóncavo de las aristas
-const CORNER_RADIUS = 0.04; // Radio uniforme de las esquinas
+const CORNER_RADIUS = 0; // Aristas y esquinas rectas; el inglete separa los stickers.
 
 // El límite se deriva de la tapa posterior nominal de ExtrudeGeometry:
 // z = -DEPTH - bevelThickness. No modifica ni desplaza el núcleo.
 const BEVEL_THICKNESS = 0.04;
+/** Holgura entre las dos caras del inglete, medida en perpendicular a la bisectriz. */
+const MITER_GAP = 0.004;
+/** El inglete del plástico solo afecta el labio exterior, por delante del imán. */
+const OUTER_MITER_Z = -0.08;
 
 type Pt = [number, number];
 
@@ -45,15 +50,17 @@ export function createGanGeometries(): GanGeos {
   const loopEdge = edgeBulge(SIZE, SAG);
   const loopCorner = roundRect(SIZE, CORNER_RADIUS, CORNER_RADIUS, CORNER_RADIUS, CORNER_RADIUS);
 
+  const edgeMiter = miterPlanes('edge');
+  const cornerMiter = miterPlanes('corner');
   const body = {
     center: extrudeBodyWithCavity(loopCenter, DEPTH, 'center'),
-    edge: extrudeBodyWithCavity(loopEdge, DEPTH, 'edge'),
-    corner: extrudeBodyWithCavity(loopCorner, DEPTH, 'corner'),
+    edge: clipOuterMiter(extrudeBodyWithCavity(loopEdge, DEPTH, 'edge'), edgeMiter),
+    corner: clipOuterMiter(extrudeBodyWithCavity(loopCorner, DEPTH, 'corner'), cornerMiter),
   };
   const sticker = {
     center: extrudeSticker(loopCenter),
-    edge: extrudeSticker(loopEdge),
-    corner: extrudeSticker(loopCorner),
+    edge: clipToMiter(extrudeSticker(loopEdge), edgeMiter),
+    corner: clipToMiter(extrudeSticker(loopCorner), cornerMiter),
   };
   const magneticBody = createIntegratedMagneticBodies(body.edge, body.corner);
   return {
@@ -71,6 +78,10 @@ function push(loop: Pt[], x: number, y: number) {
 }
 
 function arc(loop: Pt[], cx: number, cy: number, r: number, a0: number, a1: number, steps: number) {
+  if (r <= 0) {
+    push(loop, cx, cy);
+    return;
+  }
   for (let i = 0; i <= steps; i++) {
     const a = a0 + ((a1 - a0) * i) / steps;
     push(loop, cx + Math.cos(a) * r, cy + Math.sin(a) * r);
@@ -211,6 +222,136 @@ function extrudeSticker(loop: Pt[]): ExtrudeGeometry {
   });
   geo.translate(0, 0, -0.0);
   return geo;
+}
+
+type MiterPlane = { normal: Vector3; constant: number };
+
+function facePlacement(kind: TileKind, home: Vec3, axis: Axis) {
+  const sign = home[axis];
+  const euler = new Euler();
+  const pos = new Vector3();
+  if (axis === 0) {
+    pos.x = sign * FACE_OFFSET;
+    euler.y = sign > 0 ? Math.PI / 2 : -Math.PI / 2;
+  } else if (axis === 1) {
+    pos.y = sign * FACE_OFFSET;
+    euler.x = sign > 0 ? -Math.PI / 2 : Math.PI / 2;
+  } else {
+    pos.z = sign * FACE_OFFSET;
+    if (sign < 0) euler.y = Math.PI;
+  }
+  const quaternion = new Quaternion().setFromEuler(euler);
+  const roll = ganRoll(home, axis, kind);
+  if (roll) quaternion.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), roll));
+  return { pos, quaternion };
+}
+
+/** Planos locales de un sticker: se queda de su lado de la bisectriz, a MITER_GAP/2. */
+function miterPlanes(kind: 'edge' | 'corner'): MiterPlane[] {
+  const home: Vec3 = kind === 'edge' ? [1, 1, 0] : [1, 1, 1];
+  const host: Axis = 0;
+  const neighbors: Axis[] = kind === 'edge' ? [1] : [1, 2];
+  const { pos, quaternion } = facePlacement(kind, home, host);
+  const delta = (MITER_GAP / 2) * Math.SQRT2;
+  return neighbors.map((neighbor) => {
+    const normalW = new Vector3();
+    normalW.setComponent(host, home[host]);
+    normalW.setComponent(neighbor, -home[neighbor]);
+    return {
+      normal: normalW.clone().applyQuaternion(quaternion.clone().invert()),
+      constant: delta - normalW.dot(pos),
+    };
+  });
+}
+
+function clipPolygon(points: Vector3[], normal: Vector3, constant: number): Vector3[] {
+  const inside = (point: Vector3) => normal.dot(point) >= constant - 1e-8;
+  const output: Vector3[] = [];
+  for (let i = 0; i < points.length; i++) {
+    const current = points[i]!;
+    const next = points[(i + 1) % points.length]!;
+    const currentInside = inside(current);
+    const nextInside = inside(next);
+    if (currentInside !== nextInside) {
+      const start = normal.dot(current) - constant;
+      const end = normal.dot(next) - constant;
+      const denom = start - end;
+      const t = Math.abs(denom) < 1e-12 ? 0 : start / denom;
+      output.push(current.clone().lerp(next, t));
+    }
+    if (nextInside) output.push(next.clone());
+  }
+  return output;
+}
+
+function emitPolygon(polygon: Vector3[], target: number[]) {
+  for (let k = 1; k < polygon.length - 1; k++) {
+    const a = polygon[0]!;
+    const b = polygon[k]!;
+    const c = polygon[k + 1]!;
+    target.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+  }
+}
+
+function buildClipped(
+  geometry: BufferGeometry,
+  clipped: number[],
+  keepMeta: boolean,
+): BufferGeometry {
+  const result = new BufferGeometry();
+  result.setAttribute('position', new BufferAttribute(new Float32Array(clipped), 3));
+  result.setAttribute('uv', new BufferAttribute(new Float32Array((clipped.length / 3) * 2), 2));
+  result.setIndex(Array.from({ length: clipped.length / 3 }, (_, index) => index));
+  result.computeVertexNormals();
+  result.computeBoundingBox();
+  result.computeBoundingSphere();
+  if (keepMeta) {
+    result.name = geometry.name;
+    result.userData = geometry.userData;
+  }
+  geometry.dispose();
+  return result;
+}
+
+function clipToMiter(geometry: BufferGeometry, planes: MiterPlane[]): BufferGeometry {
+  const source = geometry.index ? geometry.toNonIndexed() : geometry;
+  const position = source.getAttribute('position');
+  const clipped: number[] = [];
+  for (let i = 0; i < position.count; i += 3) {
+    let polygon = [0, 1, 2].map(
+      (offset) => new Vector3(position.getX(i + offset), position.getY(i + offset), position.getZ(i + offset)),
+    );
+    for (const plane of planes) {
+      polygon = clipPolygon(polygon, plane.normal, plane.constant);
+      if (polygon.length < 3) break;
+    }
+    if (polygon.length >= 3) emitPolygon(polygon, clipped);
+  }
+  if (source !== geometry) source.dispose();
+  return buildClipped(geometry, clipped, false);
+}
+
+function clipOuterMiter(geometry: BufferGeometry, planes: MiterPlane[]): BufferGeometry {
+  const source = geometry.index ? geometry.toNonIndexed() : geometry;
+  const position = source.getAttribute('position');
+  const deeper = new Vector3(0, 0, -1);
+  const shallower = new Vector3(0, 0, 1);
+  const clipped: number[] = [];
+  for (let i = 0; i < position.count; i += 3) {
+    const polygon = [0, 1, 2].map(
+      (offset) => new Vector3(position.getX(i + offset), position.getY(i + offset), position.getZ(i + offset)),
+    );
+    const deep = clipPolygon(polygon, deeper, -OUTER_MITER_Z);
+    if (deep.length >= 3) emitPolygon(deep, clipped);
+    let outer = clipPolygon(polygon, shallower, OUTER_MITER_Z);
+    for (const plane of planes) {
+      if (outer.length < 3) break;
+      outer = clipPolygon(outer, plane.normal, plane.constant);
+    }
+    if (outer.length >= 3) emitPolygon(outer, clipped);
+  }
+  if (source !== geometry) source.dispose();
+  return buildClipped(geometry, clipped, true);
 }
 
 // --- ORIENTACIÓN ---
