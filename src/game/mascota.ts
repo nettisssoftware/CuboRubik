@@ -23,10 +23,10 @@ export class Mascota{
  readonly root=new Group(); private readonly head=new Group();
  private readonly leftEye:Mesh;private readonly rightEye:Mesh;private readonly mouth:Mesh;
  private readonly geometries:BufferGeometry[]=[];private readonly materials:MeshPhysicalMaterial[]=[];
- private elapsed=0;private idleTimer=2.4;private blinkTimer=2.6;private blink=0;private blinkPhase:'idle'|'close'|'open'='idle';
+ private elapsed=0;private idleTimer=2.4;private idleActionTimer=0;private blinkTimer=2.6;private blink=0;private blinkPhase:'idle'|'close'|'open'='idle';
  private expression:Expression='neutral';private returnExpression:Expression='neutral';private expressionTimer=0;
  private gaze:Gaze={x:0,y:0};private gazeTarget:Gaze={x:0,y:0};private pointerGaze:Gaze|null=null;private attention=0;
- private tilt=0;private tiltTarget=0;private nod=0;private nodTarget=0;private bounce=0;private bounceTarget=0;private mouthReveal=1;
+ private tilt=0;private tiltTarget=0;private nod=0;private nodTarget=0;private bounce=0;private bounceTarget=0;private mouthReveal=1;private eyeHeight=1;private eyeHeightTarget=1;private eyeHeightHold=0;
  private reducedMotion=false;private disposed=false;
  constructor(){
   this.root.name='Mascota';this.root.position.set(X,Y,0);this.head.name='MascotaHead';this.root.add(this.head);
@@ -43,13 +43,23 @@ export class Mascota{
   if(this.disposed)return;const d=clamp(dt,0,.05);this.elapsed+=d;
   this.expressionTimer=Math.max(0,this.expressionTimer-d);if(!this.expressionTimer&&this.expression!==this.returnExpression)this.setExpression(this.returnExpression,0);
   this.attention=Math.max(0,this.attention-d);
-  if(this.pointerGaze)this.gazeTarget=this.pointerGaze;else if(!this.attention){this.idleTimer-=d;if(this.idleTimer<=0)this.chooseIdle();}
+  if(this.pointerGaze)this.gazeTarget=this.pointerGaze;
+  else if(!this.attention){
+   this.idleTimer-=d;
+   if(this.idleActionTimer>0){this.idleActionTimer-=d;if(this.idleActionTimer<=0){this.gazeTarget={x:0,y:0};this.tiltTarget=0;this.nodTarget=0;this.bounceTarget=0;}}
+   if(this.idleTimer<=0&&this.idleActionTimer<=0)this.chooseIdle();
+  }
   this.gaze.x=smooth(this.gaze.x,this.gazeTarget.x,5.5,d);this.gaze.y=smooth(this.gaze.y,this.gazeTarget.y,5.5,d);
   this.tilt=smooth(this.tilt,this.tiltTarget,3.2,d);this.nod=smooth(this.nod,this.nodTarget,3.5,d);this.bounce=smooth(this.bounce,this.bounceTarget,2.8,d);
-  if(!this.reducedMotion){this.root.position.y=Y+Math.sin(this.elapsed*1.15)*.012+Math.sin(this.elapsed*1.7)*.012+this.bounce;this.head.rotation.z=this.tilt+Math.sin(this.elapsed*.8)*.009;this.head.rotation.x=this.nod;}
+  if(!this.reducedMotion){this.root.position.y=Y+Math.sin(this.elapsed*1.15)*.018+Math.sin(this.elapsed*1.7)*.012+this.bounce;this.head.rotation.z=this.tilt+Math.sin(this.elapsed*.8)*.012;this.head.rotation.x=this.nod;}
   else{this.root.position.y=Y;this.head.rotation.set(this.nod,0,this.tilt);}
-  this.leftEye.rotation.y=this.rightEye.rotation.y=this.gaze.x*.18;this.leftEye.rotation.x=this.rightEye.rotation.x=-this.gaze.y*.14;
-  this.updateBlink(d);const effortSquash=this.expression==='effort'&&this.expressionTimer>0?0.18:0;const sy=1-this.blink*.96-effortSquash;
+  this.leftEye.position.x=-.15+this.gaze.x*.045;this.rightEye.position.x=.15+this.gaze.x*.045;
+  this.leftEye.position.y=.12+this.gaze.y*.035;this.rightEye.position.y=.12+this.gaze.y*.035;
+  this.leftEye.rotation.y=this.rightEye.rotation.y=this.gaze.x*.12;this.leftEye.rotation.x=this.rightEye.rotation.x=-this.gaze.y*.1;
+  this.updateBlink(d);
+  if(this.eyeHeightHold>0)this.eyeHeightHold=Math.max(0,this.eyeHeightHold-d);else this.eyeHeightTarget=1;
+  this.eyeHeight=smooth(this.eyeHeight,this.eyeHeightTarget,24,d);
+  const sy=this.eyeHeight*(1-this.blink*.96);
   this.leftEye.scale.y=this.rightEye.scale.y=sy;
   this.mouthReveal=smooth(this.mouthReveal,1,12,d);this.mouth.scale.set(this.mouthReveal,this.mouthReveal,1);
  }
@@ -60,20 +70,21 @@ export class Mascota{
   else if(this.blinkPhase==='open'){this.blink=Math.max(0,this.blink-d/.09);if(!this.blink){this.blinkPhase='idle';this.blinkTimer=2.1+Math.random()*3.2;}}
  }
  private chooseIdle(){
-  this.idleTimer=3.5+Math.random()*5.5;
+  this.idleActionTimer=1.05+Math.random()*.75;
+  this.idleTimer=this.idleActionTimer+1.2+Math.random()*1.4;
   switch(Math.floor(Math.random()*6)){
-   case 0:this.gazeTarget={x:-.8,y:.25};this.tiltTarget=-.07;break;
-   case 1:this.gazeTarget={x:.8,y:.2};this.tiltTarget=.07;break;
-   case 2:this.gazeTarget={x:0,y:-.65};this.nodTarget=.045;break;
+   case 0:this.gazeTarget={x:-.95,y:.35};this.tiltTarget=-.14;this.nodTarget=.025;break;
+   case 1:this.gazeTarget={x:.95,y:.3};this.tiltTarget=.14;this.nodTarget=-.025;break;
+   case 2:this.gazeTarget={x:0,y:-.9};this.nodTarget=.11;break;
    case 3:this.gazeTarget={x:.15,y:.05};this.tiltTarget=0;this.nodTarget=0;break;
-   case 4:this.gazeTarget={x:-.25,y:-.1};this.tiltTarget=.11;this.bounceTarget=.035;break;
+   case 4:this.gazeTarget={x:-.35,y:-.2};this.tiltTarget=.16;this.bounceTarget=.055;break;
    default:this.gazeTarget={x:0,y:0};this.tiltTarget=0;this.nodTarget=0;this.bounceTarget=0;
   }
  }
  private setExpression(e:Expression,duration:number){
   if(this.disposed)return;if(e!==this.expression){this.expression=e;const g=makeMouth(e);this.mouth.geometry=g;this.geometries.push(g);this.mouthReveal=.72;}this.expressionTimer=duration;
  }
- reactToTap(){if(this.disposed)return;this.returnExpression=this.expression==='effort'?'neutral':this.expression;this.setExpression('effort',1.15);this.attention=1.5;this.gazeTarget={x:0,y:0};this.tiltTarget=0;this.bounceTarget=.025;}
+ reactToTap(){if(this.disposed)return;this.returnExpression=this.expression==='effort'?'neutral':this.expression;this.setExpression('effort',1.15);this.eyeHeightTarget=.08;this.eyeHeightHold=.18;this.attention=1.5;this.gazeTarget={x:0,y:0};this.tiltTarget=0;this.nodTarget=.04;this.bounceTarget=.035;}
  setPointerTarget(x:number,y:number){if(!this.disposed){this.pointerGaze={x:clamp(x,-1,1),y:clamp(y,-1,1)};this.attention=1.2;}}
  clearPointerTarget(){this.pointerGaze=null;}
  reactToCubeAction(kind:'turn'|'scramble'|'solved'='turn'){

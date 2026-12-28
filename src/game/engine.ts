@@ -606,9 +606,10 @@ export class CubeEngine {
 
     if (this.pointers.size === 0) {
       this.mascota.clearPointerTarget();
-      if (e.button === 0 && p.travel <= 8 && performance.now() - p.startedAt <= 450) {
-        this.mascota.reactToTap();
-      }
+      const wasSliceGesture = this.mode === 'slice' || this.mode === 'pinch';
+      const tapDuration = performance.now() - p.startedAt;
+      const isCleanTap = e.button === 0 && p.travel <= 6 && tapDuration <= 400 && !wasSliceGesture;
+      if (isCleanTap) this.mascota.reactToTap();
       if (this.mode === 'slice') this.releaseSlice();
 
       this.mode = 'none';
