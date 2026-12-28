@@ -1,109 +1,86 @@
-import { Group, Mesh, MeshPhysicalMaterial } from 'three';
+import { BufferGeometry, Group, Mesh, MeshPhysicalMaterial, Shape, ShapeGeometry } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-export const MASCOT_DIMENSIONS = {
-  head: 1.05,
-  eyeWidth: 0.18,
-  eyeHeight: 0.25,
-  eyeOffsetX: 0.15,
-  mouthWidth: 0.36,
-  mouthHeight: 0.1,
-} as const;
+export const MASCOT_DIMENSIONS = { head:1.05, eyeWidth:.18, eyeHeight:.25, eyeOffsetX:.15, mouthWidth:.36, mouthHeight:.1 } as const;
+type Expression='neutral'|'happy'|'effort'|'surprised';
+type Gaze={x:number;y:number};
+const X=3.5,Y=-1.975,clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
+const smooth=(a:number,b:number,s:number,d:number)=>a+(b-a)*(1-Math.exp(-s*d));
 
-const HEAD_X = 3.5;
-const HEAD_Y = -1.975;
-const CORNER_RADIUS = 0.09;
+function makeMouth(e:Expression):ShapeGeometry{
+ const s=new Shape();
+ if(e==='effort'){
+  const p=[[-.18,-.018],[-.135,.035],[-.09,-.018],[-.045,.035],[0,-.018],[.045,.035],[.09,-.018],[.135,.035],[.18,-.018],[.18,-.052],[.135,.001],[.09,-.052],[.045,.001],[0,-.052],[-.045,.001],[-.09,-.052],[-.135,.001],[-.18,-.052]];
+  s.moveTo(p[0]![0]!,p[0]![1]!);for(let i=1;i<p.length;i++)s.lineTo(p[i]![0]!,p[i]![1]!);s.closePath();
+ }else if(e==='happy'){s.moveTo(-.17,.025);s.quadraticCurveTo(0,-.13,.17,.025);s.lineTo(.17,-.025);s.quadraticCurveTo(0,-.19,-.17,-.025);s.closePath();}
+ else if(e==='surprised')s.absellipse(0,-.015,.065,.09,0,Math.PI*2,false,0);
+ else{s.moveTo(-.16,-.015);s.quadraticCurveTo(0,-.055,.16,-.015);s.lineTo(.16,-.055);s.quadraticCurveTo(0,-.095,-.16,-.055);s.closePath();}
+ const g=new ShapeGeometry(s,12);g.computeVertexNormals();return g;
+}
 
-/** Personaje 3D independiente, con animación ambiental y reacción temporal al toque. */
-export class Mascota {
-  readonly root = new Group();
-  private readonly head = new Group();
-  private readonly leftEye: Mesh;
-  private readonly rightEye: Mesh;
-  private readonly mouth: Mesh;
-  private readonly geometries: RoundedBoxGeometry[] = [];
-  private readonly materials: MeshPhysicalMaterial[] = [];
-  private elapsed = 0;
-  private reactionRemaining = 0;
-  private reactionStrength = 0;
-  private reducedMotion = false;
-  private disposed = false;
-
-  constructor() {
-    this.root.name = 'Mascota';
-    this.root.position.set(HEAD_X, HEAD_Y, 0);
-    this.head.name = 'MascotaHead';
-    this.root.add(this.head);
-
-    const yellow = new MeshPhysicalMaterial({ color: '#f5d52b', roughness: 0.48, metalness: 0, clearcoat: 0.16, clearcoatRoughness: 0.42 });
-    const black = new MeshPhysicalMaterial({ color: '#090909', roughness: 0.34, metalness: 0, clearcoat: 0.08 });
-    this.materials.push(yellow, black);
-
-    const headGeometry = new RoundedBoxGeometry(1.05, 1.05, 1.05, 5, CORNER_RADIUS);
-    this.geometries.push(headGeometry);
-    const headMesh = new Mesh(headGeometry, yellow);
-    headMesh.name = 'MascotaHeadMesh';
-    headMesh.castShadow = true;
-    headMesh.receiveShadow = true;
-    this.head.add(headMesh);
-
-    const eyeGeometry = new RoundedBoxGeometry(0.18, 0.25, 0.035, 4, 0.035);
-    this.geometries.push(eyeGeometry);
-    this.leftEye = new Mesh(eyeGeometry, black);
-    this.leftEye.name = 'MascotaEyeLeft';
-    this.leftEye.position.set(-0.15, 0.12, 0.535);
-    this.leftEye.castShadow = true;
-    this.head.add(this.leftEye);
-    this.rightEye = new Mesh(eyeGeometry, black);
-    this.rightEye.name = 'MascotaEyeRight';
-    this.rightEye.position.set(0.15, 0.12, 0.535);
-    this.rightEye.castShadow = true;
-    this.head.add(this.rightEye);
-
-    const mouthGeometry = new RoundedBoxGeometry(0.36, 0.1, 0.032, 4, 0.045);
-    this.geometries.push(mouthGeometry);
-    this.mouth = new Mesh(mouthGeometry, black);
-    this.mouth.name = 'MascotaMouth';
-    this.mouth.position.set(0, -0.2, 0.536);
-    this.mouth.castShadow = true;
-    this.head.add(this.mouth);
+/** Conducta autónoma con prioridad: interacción, reacción al cubo e idle. */
+export class Mascota{
+ readonly root=new Group(); private readonly head=new Group();
+ private readonly leftEye:Mesh;private readonly rightEye:Mesh;private readonly mouth:Mesh;
+ private readonly geometries:BufferGeometry[]=[];private readonly materials:MeshPhysicalMaterial[]=[];
+ private elapsed=0;private idleTimer=2.4;private blinkTimer=2.6;private blink=0;private blinkPhase:'idle'|'close'|'open'='idle';
+ private expression:Expression='neutral';private returnExpression:Expression='neutral';private expressionTimer=0;
+ private gaze:Gaze={x:0,y:0};private gazeTarget:Gaze={x:0,y:0};private pointerGaze:Gaze|null=null;private attention=0;
+ private tilt=0;private tiltTarget=0;private nod=0;private nodTarget=0;private bounce=0;private bounceTarget=0;
+ private reducedMotion=false;private disposed=false;
+ constructor(){
+  this.root.name='Mascota';this.root.position.set(X,Y,0);this.head.name='MascotaHead';this.root.add(this.head);
+  const yellow=new MeshPhysicalMaterial({color:'#f5d52b',roughness:.48,metalness:0,clearcoat:.16,clearcoatRoughness:.42});
+  const black=new MeshPhysicalMaterial({color:'#090909',roughness:.34,metalness:0,clearcoat:.08});this.materials.push(yellow,black);
+  const hg=new RoundedBoxGeometry(1.05,1.05,1.05,5,.09);this.geometries.push(hg);
+  const hm=new Mesh(hg,yellow);hm.name='MascotaHeadMesh';hm.castShadow=true;hm.receiveShadow=true;this.head.add(hm);
+  const eg=new RoundedBoxGeometry(.18,.25,.035,4,.035);this.geometries.push(eg);
+  this.leftEye=new Mesh(eg,black);this.leftEye.name='MascotaEyeLeft';this.leftEye.position.set(-.15,.12,.535);this.leftEye.castShadow=true;this.head.add(this.leftEye);
+  this.rightEye=new Mesh(eg,black);this.rightEye.name='MascotaEyeRight';this.rightEye.position.set(.15,.12,.535);this.rightEye.castShadow=true;this.head.add(this.rightEye);
+  this.mouth=new Mesh(makeMouth('neutral'),black);this.mouth.name='MascotaMouth';this.mouth.position.set(0,-.2,.536);this.head.add(this.mouth);this.geometries.push(this.mouth.geometry);
+ }
+ update(dt:number){
+  if(this.disposed)return;const d=clamp(dt,0,.05);this.elapsed+=d;
+  this.expressionTimer=Math.max(0,this.expressionTimer-d);if(!this.expressionTimer&&this.expression!==this.returnExpression)this.setExpression(this.returnExpression,0);
+  this.attention=Math.max(0,this.attention-d);
+  if(this.pointerGaze)this.gazeTarget=this.pointerGaze;else if(!this.attention&&--this.idleTimer<=0)this.chooseIdle();
+  this.gaze.x=smooth(this.gaze.x,this.gazeTarget.x,5.5,d);this.gaze.y=smooth(this.gaze.y,this.gazeTarget.y,5.5,d);
+  this.tilt=smooth(this.tilt,this.tiltTarget,3.2,d);this.nod=smooth(this.nod,this.nodTarget,3.5,d);this.bounce=smooth(this.bounce,this.bounceTarget,2.8,d);
+  if(!this.reducedMotion){this.root.position.y=Y+Math.sin(this.elapsed*1.15)*.012+Math.sin(this.elapsed*1.7)*.012+this.bounce;this.head.rotation.z=this.tilt+Math.sin(this.elapsed*.8)*.009;this.head.rotation.x=this.nod;}
+  else{this.root.position.y=Y;this.head.rotation.set(this.nod,0,this.tilt);}
+  this.leftEye.rotation.y=this.rightEye.rotation.y=this.gaze.x*.18;this.leftEye.rotation.x=this.rightEye.rotation.x=-this.gaze.y*.14;
+  this.updateBlink(d);const sy=1-this.blink*.96-(this.expression==='effort'&&this.expressionTimer?.18:0);
+  this.leftEye.scale.y=this.rightEye.scale.y=sy;
+ }
+ private updateBlink(d:number){
+  if(this.reducedMotion)return;this.blinkTimer-=d;
+  if(this.blinkPhase==='idle'&&this.blinkTimer<=0)this.blinkPhase='close';
+  else if(this.blinkPhase==='close'){this.blink=Math.min(1,this.blink+d/.075);if(this.blink>=1)this.blinkPhase='open';}
+  else if(this.blinkPhase==='open'){this.blink=Math.max(0,this.blink-d/.09);if(!this.blink){this.blinkPhase='idle';this.blinkTimer=2.1+Math.random()*3.2;}}
+ }
+ private chooseIdle(){
+  this.idleTimer=3.5+Math.random()*5.5;
+  switch(Math.floor(Math.random()*6)){
+   case 0:this.gazeTarget={x:-.8,y:.25};this.tiltTarget=-.07;break;
+   case 1:this.gazeTarget={x:.8,y:.2};this.tiltTarget=.07;break;
+   case 2:this.gazeTarget={x:0,y:-.65};this.nodTarget=.045;break;
+   case 3:this.gazeTarget={x:.15,y:.05};this.tiltTarget=0;this.nodTarget=0;break;
+   case 4:this.gazeTarget={x:-.25,y:-.1};this.tiltTarget=.11;this.bounceTarget=.035;break;
+   default:this.gazeTarget={x:0,y:0};this.tiltTarget=0;this.nodTarget=0;this.bounceTarget=0;
   }
-
-  update(dt: number) {
-    if (this.disposed) return;
-    const delta = Math.min(Math.max(dt, 0), 0.05);
-    this.elapsed += delta;
-    if (!this.reducedMotion) {
-      const phase = this.elapsed * 1.25;
-      this.root.position.y = HEAD_Y + Math.sin(phase) * 0.035;
-      this.head.rotation.z = Math.sin(phase - 0.45) * 0.018;
-    } else {
-      this.root.position.y = HEAD_Y;
-      this.head.rotation.z = 0;
-    }
-    this.reactionRemaining = Math.max(0, this.reactionRemaining - delta);
-    const target = this.reactionRemaining > 0 ? 1 : 0;
-    this.reactionStrength += (target - this.reactionStrength) * (1 - Math.exp(-delta * 9));
-    const squint = 1 - this.reactionStrength * 0.38;
-    this.leftEye.scale.y = squint;
-    this.rightEye.scale.y = squint;
-    this.mouth.scale.set(1 - this.reactionStrength * 0.12, 1 + this.reactionStrength * 0.28, 1);
-    this.head.rotation.x = -this.reactionStrength * 0.045;
-  }
-
-  reactToTap() {
-    if (!this.disposed) this.reactionRemaining = 1.8;
-  }
-
-  setReducedMotion(enabled: boolean) {
-    this.reducedMotion = enabled;
-  }
-
-  dispose() {
-    if (this.disposed) return;
-    this.disposed = true;
-    this.root.removeFromParent();
-    for (const geometry of this.geometries) geometry.dispose();
-    for (const material of this.materials) material.dispose();
-  }
+ }
+ private setExpression(e:Expression,duration:number){
+  if(this.disposed)return;if(e!==this.expression){this.expression=e;const g=makeMouth(e);this.mouth.geometry=g;this.geometries.push(g);}this.expressionTimer=duration;
+ }
+ reactToTap(){if(this.disposed)return;this.returnExpression=this.expression==='effort'?'neutral':this.expression;this.setExpression('effort',1.15);this.attention=1.5;this.gazeTarget={x:0,y:0};this.tiltTarget=0;this.bounceTarget=.025;}
+ setPointerTarget(x:number,y:number){if(!this.disposed){this.pointerGaze={x:clamp(x,-1,1),y:clamp(y,-1,1)};this.attention=1.2;}}
+ clearPointerTarget(){this.pointerGaze=null;}
+ reactToCubeAction(kind:'turn'|'scramble'|'solved'='turn'){
+  if(this.disposed)return;this.attention=kind==='scramble'?2.4:1.7;this.gazeTarget={x:-.65,y:-.1};this.tiltTarget=-.1;
+  this.nodTarget=kind==='turn'?.065:.025;this.bounceTarget=kind==='solved'?.075:.045;
+  this.returnExpression=kind==='solved'?this.expression:'neutral';
+  this.setExpression(kind==='solved'?'happy':kind==='scramble'?'surprised':'effort',kind==='solved'?2.2:kind==='scramble'?.85:.42);this.idleTimer=4;
+ }
+ setReducedMotion(enabled:boolean){this.reducedMotion=enabled;if(enabled){this.blink=0;this.blinkPhase='idle';}}
+ dispose(){if(this.disposed)return;this.disposed=true;this.root.removeFromParent();for(const g of this.geometries)g.dispose();for(const m of this.materials)m.dispose();}
 }

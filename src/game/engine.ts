@@ -469,6 +469,7 @@ export class CubeEngine {
 
   private animateWholeRotation(axis: Axis, dir: Dir) {
     if (this.anim || this.queue.length > 0 || this.slice) return;
+    this.mascota.reactToCubeAction('turn');
     this.anim = {
       axis,
       layer: null,
@@ -509,6 +510,7 @@ export class CubeEngine {
     this.downX = e.clientX;
     this.downY = e.clientY;
     this.downAt = performance.now();
+    this.updateMascotPointer(e.clientX, e.clientY);
     const hit = this.pick(e.clientX, e.clientY);
 
     if (e.button === 2 || e.button === 1) {
@@ -553,6 +555,7 @@ export class CubeEngine {
 
     const dx = e.clientX - p.x;
     const dy = e.clientY - p.y;
+    this.updateMascotPointer(e.clientX, e.clientY);
 
     p.x = e.clientX;
     p.y = e.clientY;
@@ -602,6 +605,7 @@ export class CubeEngine {
     if (!p) return;
 
     if (this.pointers.size === 0) {
+      this.mascota.clearPointerTarget();
       if (e.button === 0 && p.travel <= 8 && performance.now() - p.startedAt <= 450) {
         this.mascota.reactToTap();
       }
@@ -712,6 +716,7 @@ export class CubeEngine {
     this.history = [];
 
     this.phase = 'scrambling';
+    this.mascota.reactToCubeAction('scramble');
     this.hooks.onPhase(this.phase);
     this.onStateChange?.();
 
@@ -720,6 +725,7 @@ export class CubeEngine {
   }
 
   private declareWin() {
+    this.mascota.reactToCubeAction('solved');
     this.phase = 'won';
     this.sfx.win();
     this.triggerHaptic([45, 35, 90]);
@@ -873,6 +879,7 @@ export class CubeEngine {
   }
 
   private beginSlice(axis: Axis, layer: Layer) {
+    this.mascota.reactToCubeAction('turn');
     this.slice = {
       axis,
       layer,
@@ -1453,6 +1460,14 @@ export class CubeEngine {
     }
 
     // cameraLight se conserva como hija de la cámara y se retira explícitamente en dispose().
+  }
+
+  private updateMascotPointer(clientX: number, clientY: number) {
+    const rect = this.dom.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const y = 1 - ((clientY - rect.top) / rect.height) * 2;
+    this.mascota.setPointerTarget(x, y);
   }
 
   private publishDebug() {
