@@ -26,7 +26,7 @@ export class Mascota{
  private elapsed=0;private idleTimer=2.4;private blinkTimer=2.6;private blink=0;private blinkPhase:'idle'|'close'|'open'='idle';
  private expression:Expression='neutral';private returnExpression:Expression='neutral';private expressionTimer=0;
  private gaze:Gaze={x:0,y:0};private gazeTarget:Gaze={x:0,y:0};private pointerGaze:Gaze|null=null;private attention=0;
- private tilt=0;private tiltTarget=0;private nod=0;private nodTarget=0;private bounce=0;private bounceTarget=0;
+ private tilt=0;private tiltTarget=0;private nod=0;private nodTarget=0;private bounce=0;private bounceTarget=0;private mouthReveal=1;
  private reducedMotion=false;private disposed=false;
  constructor(){
   this.root.name='Mascota';this.root.position.set(X,Y,0);this.head.name='MascotaHead';this.root.add(this.head);
@@ -51,6 +51,7 @@ export class Mascota{
   this.leftEye.rotation.y=this.rightEye.rotation.y=this.gaze.x*.18;this.leftEye.rotation.x=this.rightEye.rotation.x=-this.gaze.y*.14;
   this.updateBlink(d);const effortSquash=this.expression==='effort'&&this.expressionTimer>0?0.18:0;const sy=1-this.blink*.96-effortSquash;
   this.leftEye.scale.y=this.rightEye.scale.y=sy;
+  this.mouthReveal=smooth(this.mouthReveal,1,12,d);this.mouth.scale.set(this.mouthReveal,this.mouthReveal,1);
  }
  private updateBlink(d:number){
   if(this.reducedMotion)return;this.blinkTimer-=d;
@@ -70,7 +71,7 @@ export class Mascota{
   }
  }
  private setExpression(e:Expression,duration:number){
-  if(this.disposed)return;if(e!==this.expression){this.expression=e;const g=makeMouth(e);this.mouth.geometry=g;this.geometries.push(g);}this.expressionTimer=duration;
+  if(this.disposed)return;if(e!==this.expression){this.expression=e;const g=makeMouth(e);this.mouth.geometry=g;this.geometries.push(g);this.mouthReveal=.72;}this.expressionTimer=duration;
  }
  reactToTap(){if(this.disposed)return;this.returnExpression=this.expression==='effort'?'neutral':this.expression;this.setExpression('effort',1.15);this.attention=1.5;this.gazeTarget={x:0,y:0};this.tiltTarget=0;this.bounceTarget=.025;}
  setPointerTarget(x:number,y:number){if(!this.disposed){this.pointerGaze={x:clamp(x,-1,1),y:clamp(y,-1,1)};this.attention=1.2;}}
