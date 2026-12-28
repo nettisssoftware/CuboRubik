@@ -628,6 +628,7 @@ export class CubeEngine {
 
   onPointerCancel(e: PointerEvent) {
     if (!this.pointers.delete(e.pointerId)) return;
+    if (this.pointers.size === 0) this.mascota.clearPointerTarget();
 
     // A cancelled pointer is not a successful release: return any active slice.
     this.cancelSlice(false);
@@ -741,6 +742,7 @@ export class CubeEngine {
     user: boolean,
     sound: boolean,
   ) {
+    if (user) this.mascota.reactToCubeAction('turn');
     const q = ((quarters % 4) + 4) % 4;
     if (q === 0) return;
 
