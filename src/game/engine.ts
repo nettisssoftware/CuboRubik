@@ -8,6 +8,7 @@ import {
   MeshPhysicalMaterial,
   Object3D,
   PerspectiveCamera,
+  Plane,
   Quaternion,
   Raycaster,
   Scene,
@@ -218,7 +219,7 @@ export class CubeEngine {
 
   private time = 0;
 
-  private pointers = new Map<number, { x: number; y: number; travel: number; startedAt: number }>();
+  private pointers = new Map<number, { x: number; y: number; travel: number; startedAt: number; startedOnCube: boolean }>();
 
   private mode: 'none' | 'pending' | 'slice' | 'orbit' | 'pinch' = 'none';
 
@@ -494,6 +495,7 @@ export class CubeEngine {
       y: e.clientY,
       travel: 0,
       startedAt: performance.now(),
+      startedOnCube: false,
     });
 
     this.vTheta = 0;
@@ -512,6 +514,8 @@ export class CubeEngine {
     this.downAt = performance.now();
     this.updateMascotPointer(e.clientX, e.clientY);
     const hit = this.pick(e.clientX, e.clientY);
+    const pointer = this.pointers.get(e.pointerId);
+    if (pointer) pointer.startedOnCube = hit !== null;
 
     if (e.button === 2 || e.button === 1) {
       this.mode = hit ? 'none' : 'orbit';
@@ -550,12 +554,12 @@ export class CubeEngine {
   }
 
   onPointerMove(e: PointerEvent) {
+    this.updateMascotPointer(e.clientX, e.clientY);
     const p = this.pointers.get(e.pointerId);
     if (!p) return;
 
     const dx = e.clientX - p.x;
     const dy = e.clientY - p.y;
-    this.updateMascotPointer(e.clientX, e.clientY);
 
     p.x = e.clientX;
     p.y = e.clientY;
@@ -609,7 +613,7 @@ export class CubeEngine {
       const wasSliceGesture = this.mode === 'slice' || this.mode === 'pinch';
       const tapDuration = performance.now() - p.startedAt;
       const isCleanTap = e.button === 0 && p.travel <= 6 && tapDuration <= 400 && !wasSliceGesture;
-      if (isCleanTap) this.mascota.reactToTap();
+      if (isCleanTap && p.startedOnCube) this.mascota.reactToTap();
       if (this.mode === 'slice') this.releaseSlice();
 
       this.mode = 'none';
@@ -1468,9 +1472,25 @@ export class CubeEngine {
   private updateMascotPointer(clientX: number, clientY: number) {
     const rect = this.dom.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
-    const x = ((clientX - rect.left) / rect.width) * 2 - 1;
-    const y = 1 - ((clientY - rect.top) / rect.height) * 2;
-    this.mascota.setPointerTarget(x, y);
+    if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) {
+      this.mascota.clearPointerTarget();
+      return;
+    }
+
+    this.ndc.set(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    this.raycaster.setFromCamera(this.ndc, this.camera);
+
+    const mascotPosition = this.mascota.root.getWorldPosition(this.tmpA);
+    const cameraNormal = this.camera.getWorldDirection(this.tmpB);
+    const mascotPlane = new Plane().setFromNormalAndCoplanarPoint(cameraNormal, mascotPosition);
+    const target = this.raycaster.ray.intersectPlane(mascotPlane, this.tmpC);
+    if (!target) return;
+
+    this.mascota.root.worldToLocal(target);
+    this.mascota.setPointerTarget(target.x / 0.7, (target.y - 0.05) / 0.7);
   }
 
   private publishDebug() {
