@@ -14,6 +14,9 @@ type ClockRuntime = { mode: ClockMode; inspectionEndsAt: number; startedAt: numb
 function Home() {
   const [phase, setPhase] = useState<Phase>('ready');
   const [hint, setHint] = useState(true);
+  const [solverBusy, setSolverBusy] = useState(false);
+  const [solverError, setSolverError] = useState<string | null>(null);
+  const [assisted, setAssisted] = useState(false);
   const [Stage, setStage] = useState<StageComponent | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
   const [isLandscape, setIsLandscape] = useState(true);
@@ -104,6 +107,8 @@ function Home() {
   const handlePhase = (nextPhase: Phase) => {
     setPhase(nextPhase);
     if (nextPhase === 'scrambling') {
+      setAssisted(false);
+      setSolverError(null);
       resetClock();
     } else if (nextPhase === 'playing' && clockRef.current.mode === 'hidden') {
       startInspection();
@@ -174,6 +179,26 @@ function Home() {
       api.current.start();
     } else if (phaseRef.current === 'won') {
       api.current.replay();
+    }
+  };
+
+  const handleSolver = async () => {
+    if (!api.current || solverBusy || phaseRef.current !== 'playing') return;
+    setSolverBusy(true);
+    setSolverError(null);
+    try {
+      const accepted = await api.current.solve();
+      if (!accepted) { setSolverError('No se pudo calcular una solución para este estado.'); return; }
+      setAssisted(true);
+      const runtime = clockRef.current;
+      const elapsedMs = runtime.mode === 'running' ? performance.now() - runtime.startedAt : runtime.elapsedMs;
+      runtime.mode = 'stopped';
+      runtime.elapsedMs = elapsedMs;
+      setClock({ mode: 'stopped', remainingMs: 0, elapsedMs });
+    } catch {
+      setSolverError('El solver no pudo completar el cálculo. Inténtalo nuevamente.');
+    } finally {
+      setSolverBusy(false);
     }
   };
 
@@ -251,6 +276,16 @@ function Home() {
           {clock.mode === 'inspection' ? `00:${String(inspectionSeconds).padStart(2, '0')}s` : timerText}
         </div>
       ) : null}
+      {sceneReady && phase === 'playing' ? (
+        <div className="solver-control">
+          {solverError ? <p className="solver-error" role="status">{solverError}</p> : null}
+          <button className="solver-button" type="button" onClick={() => void handleSolver()}
+            disabled={solverBusy} aria-label={solverBusy ? 'Calculando solución' : 'Resolver cubo automáticamente'}
+            aria-busy={solverBusy} title="Resolver cubo">
+            {solverBusy ? <span className="solver-spinner" aria-hidden="true" /> : '?'}
+          </button>
+        </div>
+      ) : null}
       <div className="hud">
         <div className="hud-copy">
           {phase === 'scrambling' ? <p className="status">Mezclando el cubo. ¿Ya estás listo/a? 😃</p> : null}
@@ -258,7 +293,7 @@ function Home() {
             ? 'Desliza una pieza para girarla. Arrastra el vacío para mover el cubo.'
             : 'Arma el cubo'}</p> : null}
           {phase === 'ready' ? <button className="mix-button" type="button" onClick={handleMix}>Jugar</button> : null}
-          {phase === 'won' ? <><p className="prompt" style={{ color: 'var(--color-primary)', fontWeight: 600 }}>¡Lo haz logrado! 😃</p>
+          {phase === 'won' ? <><p className="prompt" style={{ color: 'var(--color-primary)', fontWeight: 600 }}>{assisted ? 'Cubo resuelto con asistencia.' : '¡Lo haz logrado! 😃'}</p>
             <button className="mix-button" type="button" onClick={handleMix}>Jugar otra vez</button></> : null}
         </div>
       </div>

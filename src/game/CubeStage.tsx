@@ -53,6 +53,7 @@ function Scene(props: Props) {
       setSfxEnabled: (enabled) => engine.setSfxEnabled(enabled),
       setReducedMotion: (enabled) => engine.setReducedMotion(enabled),
       setHaptics: (enabled) => engine.setHaptics(enabled),
+      solve: () => engine.solve(),
     });
 
     const element = gl.domElement;

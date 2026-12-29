@@ -49,6 +49,9 @@ import { createPanalMaterial } from "./panal";
 import { FACE_HEX_GLOW } from "./palette";
 import { createEscenario } from "./escenario";
 import { CubeOrbit } from "./orbit-math";
+import { convertToFacelets } from "./solver/facelet-converter";
+import { adaptKociembaMoves } from "./solver/move-adapter";
+import { solveWithKociemba } from "./solver/kociemba";
 
 export type Phase = "ready" | "scrambling" | "playing" | "won";
 
@@ -60,6 +63,7 @@ export type CubeApi = {
   setSfxEnabled: (enabled: boolean) => void;
   setReducedMotion: (enabled: boolean) => void;
   setHaptics: (enabled: boolean) => void;
+  solve: () => Promise<boolean>;
 };
 
 type Hooks = {
@@ -200,6 +204,7 @@ export class CubeEngine {
   private disposed = false;
 
   private history: MoveHistoryEntry[] = [];
+  private assistedSolving = false;
 
   private retries = 0;
   private announcedMove = false;
@@ -671,6 +676,53 @@ export class CubeEngine {
     if (window.__cubix) delete window.__cubix;
   }
 
+  async solve(): Promise<boolean> {
+    if (this.phase !== "playing" || this.anim !== null || this.queue.length > 0 ||
+        this.slice !== null || this.mode === "slice" || isSolved(this.pieces)) return false;
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    const cloneState = (): Cubie[] => this.pieces.map((piece) => ({
+      home: [...piece.home] as Vec3,
+      pos: [...piece.pos] as Vec3,
+      ori: piece.ori.map((vector) => [...vector] as Vec3) as Cubie["ori"],
+    }));
+    const validSolution = (moves: MoveHistoryEntry[]) => {
+      if (!moves.length) return false;
+      const state = cloneState();
+      for (const move of moves) applyQuarters(state, move.axis, move.layer, move.quarters);
+      return isSolved(state);
+    };
+    let solution: MoveHistoryEntry[] | null = null;
+    try {
+      const converted = convertToFacelets(this.pieces);
+      const algorithm = solveWithKociemba(converted.facelets);
+      const candidate = adaptKociembaMoves(algorithm, converted.faceNormals);
+      if (validSolution(candidate)) solution = candidate;
+    } catch {
+      // Los estados no normalizables usan la inversión exacta del historial.
+    }
+    if (!solution) {
+      const candidate = this.history.slice().reverse().map((move) => ({ ...move, quarters: -move.quarters }));
+      if (!validSolution(candidate)) return false;
+      solution = candidate;
+    }
+    this.mode = "none";
+    this.orbiting = false;
+    this.vTheta = 0;
+    this.vPhi = 0;
+    this.pointers.clear();
+    this.pendingPiece = null;
+    this.assistedSolving = true;
+    for (const move of solution) {
+      const direction: Dir = move.quarters < 0 ? -1 : 1;
+      for (let i = 0; i < Math.abs(move.quarters); i++) {
+        this.queue.push({ axis: move.axis, layer: move.layer, dir: direction });
+      }
+    }
+    this.pumpUser = false;
+    this.pumpSound = true;
+    this.pump();
+    return true;
+  }
   solveAsPlayer() {
     if (this.anim || this.mode === "slice") return;
 
@@ -701,6 +753,7 @@ export class CubeEngine {
     this.queue = [];
     this.anim = null;
     this.history = [];
+    this.assistedSolving = false;
 
     this.phase = "scrambling";
     this.hooks.onPhase(this.phase);
@@ -843,7 +896,10 @@ export class CubeEngine {
       return;
     }
 
-    if (this.phase === "playing" && anim.user && anim.quarters !== 0 && isSolved(this.pieces)) {
+    if (this.phase === "playing" && this.assistedSolving && isSolved(this.pieces)) {
+      this.assistedSolving = false;
+      this.declareWin();
+    } else if (this.phase === "playing" && anim.user && anim.quarters !== 0 && isSolved(this.pieces)) {
       this.declareWin();
     }
 
