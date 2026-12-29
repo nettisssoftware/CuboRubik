@@ -16,6 +16,8 @@ function Home() {
   const [hint, setHint] = useState(true);
   const [solverBusy, setSolverBusy] = useState(false);
   const [solverError, setSolverError] = useState<string | null>(null);
+  const [solverSequence, setSolverSequence] = useState<string[] | null>(null);
+  const [solverMoveIndex, setSolverMoveIndex] = useState(0);
   const [assisted, setAssisted] = useState(false);
   const [Stage, setStage] = useState<StageComponent | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
@@ -109,6 +111,8 @@ function Home() {
     if (nextPhase === 'scrambling') {
       setAssisted(false);
       setSolverError(null);
+      setSolverSequence(null);
+      setSolverMoveIndex(0);
       resetClock();
     } else if (nextPhase === 'playing' && clockRef.current.mode === 'hidden') {
       startInspection();
@@ -237,6 +241,10 @@ function Home() {
           onPhase={handlePhase}
           onFirstMove={handleFirstMove}
           onValidStartMove={handleValidStartMove}
+          onSolverSequence={(moves, currentIndex) => {
+            setSolverSequence(moves);
+            setSolverMoveIndex(currentIndex);
+          }}
           onApi={next => {
             api.current = next;
             next.setSensitivity(settings.cameraSensitivity);
@@ -265,6 +273,19 @@ function Home() {
           onClear={clearAllData}
         />
       </header>
+      {solverSequence && solverSequence.length > 0 ? (
+        <div className="solver-sequence" aria-label="Secuencia de movimientos de la solución" aria-live="off">
+          {solverSequence.map((move, index) => (
+            <span
+              key={`${index}-${move}`}
+              className={index === solverMoveIndex ? 'solver-move solver-move--current' : index < solverMoveIndex ? 'solver-move solver-move--done' : 'solver-move'}
+              aria-current={index === solverMoveIndex ? 'step' : undefined}
+            >
+              {move}
+            </span>
+          ))}
+        </div>
+      ) : null}
       {clock.mode !== 'hidden' ? (
         <div
           className={`solve-clock ${clock.mode === 'inspection'

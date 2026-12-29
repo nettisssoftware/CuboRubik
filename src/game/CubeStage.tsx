@@ -8,6 +8,7 @@ type Props = {
   onPhase: (phase: Phase) => void;
   onFirstMove: () => void;
   onValidStartMove: () => void;
+  onSolverSequence: (moves: string[] | null, currentIndex: number) => void;
   onApi: (api: CubeApi) => void;
   settings: GameSettings;
   onSaveState: (state: any) => void;
@@ -31,6 +32,7 @@ function Scene(props: Props) {
         onPhase: (phase) => propsRef.current.onPhase(phase),
         onFirstMove: () => propsRef.current.onFirstMove(),
         onValidStartMove: () => propsRef.current.onValidStartMove(),
+        onSolverSequence: (moves, currentIndex) => propsRef.current.onSolverSequence(moves, currentIndex),
       },
     });
     engineRef.current = engine;

@@ -70,6 +70,7 @@ type Hooks = {
   onPhase: (phase: Phase) => void;
   onFirstMove: () => void;
   onValidStartMove: () => void;
+  onSolverSequence: (moves: string[] | null, currentIndex: number) => void;
 };
 
 type Piece = Cubie & { mesh: Group };
@@ -205,6 +206,10 @@ export class CubeEngine {
 
   private history: MoveHistoryEntry[] = [];
   private assistedSolving = false;
+  private solverMoveSteps: number[] = [];
+  private currentSolverDisplayMoves: string[] = [];
+  private solverMoveIndex = 0;
+  private solverMoveRemaining = 0;
 
   private retries = 0;
   private announcedMove = false;
@@ -692,11 +697,15 @@ export class CubeEngine {
       return isSolved(state);
     };
     let solution: MoveHistoryEntry[] | null = null;
+    let displayMoves: string[] = [];
     try {
       const converted = convertToFacelets(this.pieces);
       const algorithm = solveWithKociemba(converted.facelets);
       const candidate = adaptKociembaMoves(algorithm, converted.faceNormals);
-      if (validSolution(candidate)) solution = candidate;
+      if (validSolution(candidate)) {
+        solution = candidate;
+        displayMoves = algorithm.trim().split(/\\s+/).filter(Boolean);
+      }
     } catch {
       // Los estados no normalizables usan la inversión exacta del historial.
     }
@@ -704,6 +713,7 @@ export class CubeEngine {
       const candidate = this.history.slice().reverse().map((move) => ({ ...move, quarters: -move.quarters }));
       if (!validSolution(candidate)) return false;
       solution = candidate;
+      displayMoves = candidate.map(formatInternalMove);
     }
     this.mode = "none";
     this.orbiting = false;
@@ -712,6 +722,11 @@ export class CubeEngine {
     this.pointers.clear();
     this.pendingPiece = null;
     this.assistedSolving = true;
+    this.solverMoveSteps = solution.map((move) => Math.abs(move.quarters));
+    this.currentSolverDisplayMoves = displayMoves;
+    this.solverMoveIndex = 0;
+    this.solverMoveRemaining = this.solverMoveSteps[0] ?? 0;
+    this.hooks.onSolverSequence(displayMoves, 0);
     for (const move of solution) {
       const direction: Dir = move.quarters < 0 ? -1 : 1;
       for (let i = 0; i < Math.abs(move.quarters); i++) {
@@ -754,6 +769,10 @@ export class CubeEngine {
     this.anim = null;
     this.history = [];
     this.assistedSolving = false;
+    this.solverMoveSteps = [];
+    this.solverMoveIndex = 0;
+    this.solverMoveRemaining = 0;
+    this.hooks.onSolverSequence(null, 0);
 
     this.phase = "scrambling";
     this.hooks.onPhase(this.phase);
@@ -876,6 +895,23 @@ export class CubeEngine {
 
     this.syncAll();
     this.anim = null;
+
+    if (this.assistedSolving && this.solverMoveSteps.length > 0) {
+      this.solverMoveRemaining -= 1;
+      if (this.solverMoveRemaining <= 0) {
+        this.solverMoveIndex += 1;
+        if (this.solverMoveIndex >= this.solverMoveSteps.length) {
+          this.solverMoveSteps = [];
+          this.currentSolverDisplayMoves = [];
+          this.solverMoveIndex = 0;
+          this.solverMoveRemaining = 0;
+          this.hooks.onSolverSequence(null, 0);
+        } else {
+          this.solverMoveRemaining = this.solverMoveSteps[this.solverMoveIndex] ?? 0;
+          this.hooks.onSolverSequence(this.currentSolverDisplayMoves, this.solverMoveIndex);
+        }
+      }
+    }
 
     const more = this.pump();
     if (more) return;
@@ -1565,6 +1601,20 @@ function pieceFromHit(hit: Intersection, pieces: Piece[]): Piece | null {
   }
 
   return null;
+}
+
+function formatInternalMove(move: MoveHistoryEntry): string {
+  const faces: Record<string, { face: string; clockwise: number }> = {
+    "0:1": { face: "R", clockwise: 1 }, "0:-1": { face: "L", clockwise: -1 },
+    "1:1": { face: "U", clockwise: -1 }, "1:-1": { face: "D", clockwise: 1 },
+    "2:1": { face: "F", clockwise: -1 }, "2:-1": { face: "B", clockwise: 1 },
+    "0:0": { face: "M", clockwise: -1 }, "1:0": { face: "E", clockwise: 1 },
+    "2:0": { face: "S", clockwise: -1 },
+  };
+  const entry = faces[`${move.axis}:${move.layer}`];
+  if (!entry) return "?";
+  const suffix = Math.abs(move.quarters) === 2 ? "2" : move.quarters === entry.clockwise ? "" : "'";
+  return entry.face + suffix;
 }
 
 function dominant(n: Vector3): Axis {

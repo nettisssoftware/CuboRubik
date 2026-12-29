@@ -432,3 +432,57 @@
 .solver-spinner { width: 19px; height: 19px; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: solver-spin .7s linear infinite; }
 @keyframes solver-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .solver-spinner { animation-duration: 1.5s; } .solver-button { transition: none; } }
+
+
+/* Secuencia Kociemba: centrada sobre el mensaje inferior, separada del cronómetro. */
+.solver-sequence {
+  position: absolute;
+  left: 50%;
+  bottom: max(4.7rem, calc(env(safe-area-inset-bottom) + 4.7rem));
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.34rem;
+  width: min( min(38rem, calc(100vw - 2rem)), 88vw);
+  max-width: 38rem;
+  padding: 0.45rem 0.55rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  transform: translateX(-50%);
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 0.8rem;
+  background: rgba(12,15,21,.66);
+  box-shadow: 0 5px 18px rgba(0,0,0,.16);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  scrollbar-width: none;
+  pointer-events: none;
+}
+.solver-sequence::-webkit-scrollbar { display: none; }
+.solver-move {
+  flex: 0 0 auto;
+  min-width: 1.8rem;
+  padding: 0.28rem 0.42rem;
+  border-radius: 0.38rem;
+  color: rgba(255,255,255,.76);
+  font: 600 0.86rem/1.1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.solver-move--done { color: rgba(255,255,255,.34); }
+.solver-move--current {
+  background: #FFD600;
+  color: #111111;
+  box-shadow: 0 0 12px rgba(255,214,0,.24);
+}
+@media (orientation: landscape) {
+  .solver-sequence {
+    bottom: max(3.35rem, calc(env(safe-area-inset-bottom) + 3.35rem));
+    width: min(34rem, 72vw);
+  }
+}
+@media (max-width: 420px) {
+  .solver-sequence { width: calc(100vw - 1.5rem); gap: 0.22rem; }
+  .solver-move { min-width: 1.55rem; padding: 0.26rem 0.32rem; font-size: 0.78rem; }
+}
