@@ -113,8 +113,8 @@ export function createPanalMaterial(): {
   const roughnessMap = repeatTexture(canvases.roughness);
   const material = new MeshPhysicalMaterial({
     color: '#505050',
-    roughness: 0.6,
-    metalness: 0.4,
+    roughness: 0.3,
+    metalness: 0.8,
     clearcoat: 0.9,
     clearcoatRoughness: 0.03,
     envMapIntensity: 0.84,

@@ -16,7 +16,7 @@ import {
   Texture,
   CanvasTexture,
   type Intersection,
-} from 'three';
+} from "three";
 import {
   applyQuarters,
   applyWholeRotation,
@@ -33,8 +33,8 @@ import {
   type Move,
   type MoveHistoryEntry,
   type Vec3,
-} from './cube-math';
-import { createGanGeometries, ganRoll } from './gan-skin';
+} from "./cube-math";
+import { createGanGeometries, ganRoll } from "./gan-skin";
 import {
   cornerBodyVariant,
   CORNER_MAGNET_LENGTH,
@@ -43,14 +43,14 @@ import {
   EDGE_MAGNET_LENGTH,
   getCornerMagnetPlacement,
   getEdgeMagnetPlacement,
-} from './imanes';
-import { createNucleoCore } from './nucleo-cube';
-import { createPanalMaterial } from './panal';
-import { FACE_HEX_GLOW } from './palette';
-import { createEscenario } from './escenario';
-import { CubeOrbit } from './orbit-math';
+} from "./imanes";
+import { createNucleoCore } from "./nucleo-cube";
+import { createPanalMaterial } from "./panal";
+import { FACE_HEX_GLOW } from "./palette";
+import { createEscenario } from "./escenario";
+import { CubeOrbit } from "./orbit-math";
 
-export type Phase = 'ready' | 'scrambling' | 'playing' | 'won';
+export type Phase = "ready" | "scrambling" | "playing" | "won";
 
 export type CubeApi = {
   start: () => void;
@@ -113,7 +113,7 @@ class Sfx {
 
       if (!AC) return;
       if (!this.ctx) this.ctx = new AC();
-      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      if (this.ctx.state === "suspended") void this.ctx.resume();
     } catch {
       /* autoplay policies vary; the puzzle still works silent */
     }
@@ -141,14 +141,14 @@ class Sfx {
   turn(soft: boolean) {
     if (!this.enabled) return;
     this.unlock();
-    this.tone(soft ? 160 : 196, 0.05, 'triangle', soft ? 0.018 : 0.045);
-    this.tone(soft ? 340 : 480, 0.03, 'square', soft ? 0.006 : 0.012);
+    this.tone(soft ? 160 : 196, 0.05, "triangle", soft ? 0.018 : 0.045);
+    this.tone(soft ? 340 : 480, 0.03, "square", soft ? 0.006 : 0.012);
   }
 
   win() {
     if (!this.enabled) return;
     this.unlock();
-    [523, 659, 784, 1046].forEach((n, i) => this.tone(n, 0.2, 'triangle', 0.045, i * 0.08));
+    [523, 659, 784, 1046].forEach((n, i) => this.tone(n, 0.2, "triangle", 0.045, i * 0.08));
   }
 
   dispose() {
@@ -157,7 +157,7 @@ class Sfx {
 
     const context = this.ctx;
     this.ctx = null;
-    if (context && context.state !== 'closed') {
+    if (context && context.state !== "closed") {
       void context.close().catch(() => undefined);
     }
   }
@@ -189,7 +189,7 @@ export class CubeEngine {
   private readonly screen = new Vector2();
   public onStateChange: (() => void) | null = null;
 
-  phase: Phase = 'ready';
+  phase: Phase = "ready";
 
   private queue: Move[] = [];
   private anim: Anim | null = null;
@@ -218,7 +218,7 @@ export class CubeEngine {
 
   private pointers = new Map<number, { x: number; y: number; travel: number }>();
 
-  private mode: 'none' | 'pending' | 'slice' | 'orbit' | 'pinch' = 'none';
+  private mode: "none" | "pending" | "slice" | "orbit" | "pinch" = "none";
 
   private downX = 0;
   private downY = 0;
@@ -249,17 +249,17 @@ export class CubeEngine {
     this.orbitController = new CubeOrbit();
 
     this.systemReducedMotion =
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     this.reduced = this.systemReducedMotion;
 
     // 1. CREACIÓN DEL CANVAS Y TEXTURA BLANCA BASE
-    const canvas = document.createElement('canvas');
+    const canvas = document.createElement("canvas");
     canvas.width = 512;
     canvas.height = 512;
-    const ctx = canvas.getContext('2d')!;
+    const ctx = canvas.getContext("2d")!;
 
     // Fondo blanco inmediato para que la pieza nunca sea invisible
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, 512, 512);
 
     this.logoTexture = new CanvasTexture(canvas);
@@ -296,10 +296,10 @@ export class CubeEngine {
       this.logoImage = null;
       img.onload = null;
       img.onerror = null;
-      if (!this.disposed) console.error('No se pudo cargar /zun-logo.png');
+      if (!this.disposed) console.error("No se pudo cargar /zun-logo.png");
     };
 
-    img.src = '/zun-logo.png';
+    img.src = "/zun-logo.png";
 
     this.pieces = this.buildPieces();
 
@@ -327,7 +327,8 @@ export class CubeEngine {
     // El FOV vertical se adapta al formato para conservar un ángulo horizontal
     // útil en móviles estrechos sin alejar la cámara fuera de la habitación.
     const horizontalFov = aspect < 0.72 ? 42 : aspect < 1 ? 48 : aspect < 1.45 ? 58 : 64;
-    const verticalFov = (2 * Math.atan(Math.tan((horizontalFov * Math.PI) / 360) / aspect) * 180) / Math.PI;
+    const verticalFov =
+      (2 * Math.atan(Math.tan((horizontalFov * Math.PI) / 360) / aspect) * 180) / Math.PI;
     this.camera.fov = clamp(verticalFov, 42, 100);
     this.camera.updateProjectionMatrix();
 
@@ -370,13 +371,13 @@ export class CubeEngine {
   }
 
   start() {
-    if (this.phase !== 'ready') return;
+    if (this.phase !== "ready") return;
     this.sfx.unlock();
     this.beginScramble();
   }
 
   replay() {
-    if (this.phase !== 'won') return;
+    if (this.phase !== "won") return;
     this.sfx.unlock();
     this.beginScramble();
   }
@@ -387,7 +388,7 @@ export class CubeEngine {
       e.ctrlKey ||
       e.metaKey ||
       e.altKey ||
-      this.phase === 'scrambling' ||
+      this.phase === "scrambling" ||
       this.anim !== null ||
       this.queue.length > 0 ||
       this.slice !== null
@@ -407,26 +408,26 @@ export class CubeEngine {
     let dir: Dir = 1;
     let wholeCube = false;
 
-    if (e.key.startsWith('Arrow')) {
+    if (e.key.startsWith("Arrow")) {
       wholeCube = true;
       if (e.shiftKey) {
-        if (e.key === 'ArrowRight') {
+        if (e.key === "ArrowRight") {
           axis = 2;
           dir = 1;
-        } else if (e.key === 'ArrowLeft') {
+        } else if (e.key === "ArrowLeft") {
           axis = 2;
           dir = -1;
         }
-      } else if (e.key === 'ArrowUp') {
+      } else if (e.key === "ArrowUp") {
         axis = 0;
         dir = 1;
-      } else if (e.key === 'ArrowDown') {
+      } else if (e.key === "ArrowDown") {
         axis = 0;
         dir = -1;
-      } else if (e.key === 'ArrowRight') {
+      } else if (e.key === "ArrowRight") {
         axis = 1;
         dir = 1;
-      } else if (e.key === 'ArrowLeft') {
+      } else if (e.key === "ArrowLeft") {
         axis = 1;
         dir = -1;
       }
@@ -444,7 +445,7 @@ export class CubeEngine {
         S: { axis: 2, layer: 0, dir: -1 },
       };
       const move = moves[key];
-      if (!move || this.phase !== 'playing') return false;
+      if (!move || this.phase !== "playing") return false;
       axis = move.axis;
       layer = move.layer;
       dir = move.dir;
@@ -473,7 +474,7 @@ export class CubeEngine {
       dur: this.reduced ? 0.04 : TURN_MS,
       quarters: dir,
       bases: this.capture(axis, null),
-      user: this.phase === 'playing',
+      user: this.phase === "playing",
       sound: true,
     };
   }
@@ -494,7 +495,7 @@ export class CubeEngine {
     if (this.pointers.size >= 2) {
       this.cancelSlice(false);
       this.pendingPiece = null;
-      this.mode = 'pinch';
+      this.mode = "pinch";
       this.orbiting = false;
       this.capturePinch();
       return;
@@ -506,30 +507,30 @@ export class CubeEngine {
     const hit = this.pick(e.clientX, e.clientY);
 
     if (e.button === 2 || e.button === 1) {
-      this.mode = hit ? 'none' : 'orbit';
+      this.mode = hit ? "none" : "orbit";
       this.orbiting = !hit;
       return;
     }
 
     if (!hit) {
-      this.mode = 'orbit';
+      this.mode = "orbit";
       this.orbiting = true;
       return;
     }
 
     if (!hit.piece) {
-      this.mode = 'none';
+      this.mode = "none";
       this.orbiting = false;
       return;
     }
 
     if (
-      this.phase !== 'playing' ||
+      this.phase !== "playing" ||
       this.anim !== null ||
       this.queue.length > 0 ||
       this.slice !== null
     ) {
-      this.mode = 'none';
+      this.mode = "none";
       this.orbiting = false;
       return;
     }
@@ -538,7 +539,7 @@ export class CubeEngine {
     this.cubeRoot.updateMatrixWorld(true);
     this.grab.copy(hit.point);
     this.cubeRoot.worldToLocal(this.grab);
-    this.mode = 'pending';
+    this.mode = "pending";
   }
 
   onPointerMove(e: PointerEvent) {
@@ -557,12 +558,12 @@ export class CubeEngine {
       return;
     }
 
-    if (this.mode === 'orbit') {
+    if (this.mode === "orbit") {
       this.orbitBy(dx, dy);
       return;
     }
 
-    if (this.mode === 'pending') {
+    if (this.mode === "pending") {
       const tdx = e.clientX - this.downX;
       const tdy = e.clientY - this.downY;
       const dist = Math.hypot(tdx, tdy);
@@ -571,11 +572,11 @@ export class CubeEngine {
 
       const choice = this.chooseAxis(tdx, tdy, dist);
 
-      if (choice === 'wait') return;
+      if (choice === "wait") return;
 
       if (choice === null || !this.pendingPiece) {
         // Un gesto ambiguo iniciado sobre el cubo no se convierte en órbita.
-        this.mode = 'none';
+        this.mode = "none";
         this.orbiting = false;
         this.pendingPiece = null;
         return;
@@ -586,7 +587,7 @@ export class CubeEngine {
       return;
     }
 
-    if (this.mode === 'slice') this.accumulate(dx, dy);
+    if (this.mode === "slice") this.accumulate(dx, dy);
   }
 
   onPointerUp(e: PointerEvent) {
@@ -596,9 +597,9 @@ export class CubeEngine {
     if (!p) return;
 
     if (this.pointers.size === 0) {
-      if (this.mode === 'slice') this.releaseSlice();
+      if (this.mode === "slice") this.releaseSlice();
 
-      this.mode = 'none';
+      this.mode = "none";
       this.orbiting = false;
       this.pinch = null;
       this.pendingPiece = null;
@@ -606,8 +607,8 @@ export class CubeEngine {
       return;
     }
 
-    if (this.mode === 'pinch' && this.pointers.size === 1) {
-      this.mode = 'none';
+    if (this.mode === "pinch" && this.pointers.size === 1) {
+      this.mode = "none";
       this.orbiting = false;
       this.pinch = null;
     }
@@ -625,19 +626,19 @@ export class CubeEngine {
     this.vPhi = 0;
 
     if (this.pointers.size >= 2) {
-      this.mode = 'pinch';
+      this.mode = "pinch";
       this.capturePinch();
       this.orbiting = false;
       return;
     }
 
     if (this.pointers.size === 1) {
-      this.mode = 'none';
+      this.mode = "none";
       this.orbiting = false;
       return;
     }
 
-    this.mode = 'none';
+    this.mode = "none";
     this.orbiting = false;
   }
 
@@ -671,7 +672,7 @@ export class CubeEngine {
   }
 
   solveAsPlayer() {
-    if (this.anim || this.mode === 'slice') return;
+    if (this.anim || this.mode === "slice") return;
 
     const hist = this.history.splice(0);
 
@@ -687,7 +688,7 @@ export class CubeEngine {
     this.syncAll();
 
     this.queue = [];
-    this.phase = 'playing';
+    this.phase = "playing";
     this.hooks.onPhase(this.phase);
 
     this.enqueueQuarters(1, 1, -1, true, true);
@@ -701,7 +702,7 @@ export class CubeEngine {
     this.anim = null;
     this.history = [];
 
-    this.phase = 'scrambling';
+    this.phase = "scrambling";
     this.hooks.onPhase(this.phase);
     this.onStateChange?.();
 
@@ -710,7 +711,7 @@ export class CubeEngine {
   }
 
   private declareWin() {
-    this.phase = 'won';
+    this.phase = "won";
     this.sfx.win();
     this.triggerHaptic([45, 35, 90]);
 
@@ -751,8 +752,8 @@ export class CubeEngine {
     if (this.anim || this.queue.length === 0) return false;
 
     const move = this.queue.shift()!;
-    const user = this.pumpUser && this.phase === 'playing';
-    const dur = this.phase === 'scrambling' ? SCRAMBLE_MS : TURN_MS;
+    const user = this.pumpUser && this.phase === "playing";
+    const dur = this.phase === "scrambling" ? SCRAMBLE_MS : TURN_MS;
 
     const anim: Anim = {
       axis: move.axis,
@@ -811,7 +812,7 @@ export class CubeEngine {
         });
       }
 
-      if (anim.sound) this.sfx.turn(this.phase === 'scrambling');
+      if (anim.sound) this.sfx.turn(this.phase === "scrambling");
       if (anim.user) this.triggerHaptic(12);
 
       if (anim.user && !this.announcedMove) {
@@ -826,7 +827,7 @@ export class CubeEngine {
     const more = this.pump();
     if (more) return;
 
-    if (this.phase === 'scrambling') {
+    if (this.phase === "scrambling") {
       if (isSolved(this.pieces) && this.retries < 1) {
         this.retries += 1;
         this.queue.push(...makeScramble(16));
@@ -835,14 +836,14 @@ export class CubeEngine {
       }
 
       this.retries = 0;
-      this.phase = 'playing';
+      this.phase = "playing";
       this.hooks.onPhase(this.phase);
       this.onStateChange?.();
 
       return;
     }
 
-    if (this.phase === 'playing' && anim.user && anim.quarters !== 0 && isSolved(this.pieces)) {
+    if (this.phase === "playing" && anim.user && anim.quarters !== 0 && isSolved(this.pieces)) {
       this.declareWin();
     }
 
@@ -873,7 +874,7 @@ export class CubeEngine {
       lastT: performance.now(),
     };
 
-    this.mode = 'slice';
+    this.mode = "slice";
     this.orbiting = false;
   }
 
@@ -975,7 +976,7 @@ export class CubeEngine {
     tdx: number,
     tdy: number,
     dist: number,
-  ): { axis: Axis; layer: Layer } | 'wait' | null {
+  ): { axis: Axis; layer: Layer } | "wait" | null {
     const piece = this.pendingPiece;
     if (!piece) return null;
 
@@ -1013,11 +1014,11 @@ export class CubeEngine {
     if (!best) return null;
 
     if (Math.abs(best.score) < dist * 0.28) {
-      return dist < 30 ? 'wait' : null;
+      return dist < 30 ? "wait" : null;
     }
 
     if (dist < 26 && second > 0 && Math.abs(best.score) < second * 1.25) {
-      return 'wait';
+      return "wait";
     }
 
     return {
@@ -1095,11 +1096,7 @@ export class CubeEngine {
   private rotateCubeByAngles(horizontalAngle: number, verticalAngle: number) {
     // El gesto se aplica sobre los ejes de la pantalla (X e Y de la sala),
     // encima de la orientación actual, para que arriba y los lados no se inviertan.
-    this.orbitController.rotate(
-      this.cubeRoot.quaternion,
-      horizontalAngle,
-      verticalAngle,
-    );
+    this.orbitController.rotate(this.cubeRoot.quaternion, horizontalAngle, verticalAngle);
   }
   private updateCubeOrbit(dt: number) {
     if (this.orbiting) return;
@@ -1230,11 +1227,12 @@ export class CubeEngine {
       const mat = new MeshPhysicalMaterial({
         color: hex,
         roughness: 0.0,
-        metalness: 0.04,
-        ior: 1.5,
-        clearcoat: 0.9,
-        clearcoatRoughness: 0.03,
-        envMapIntensity: 0.84,
+        metalness: 0.0,
+        ior: 1.45,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.0,
+        specularIntensity: 0.2,
+        envMapIntensity: 1.0,
       });
       stickerMats.set(id, mat);
       this.mats.push(mat);
@@ -1242,8 +1240,8 @@ export class CubeEngine {
 
     const edgeMagnetGeometry = createMagnetGeometry(EDGE_MAGNET_LENGTH);
     const cornerMagnetGeometry = createMagnetGeometry(CORNER_MAGNET_LENGTH);
-    const edgeMagnetMaterial = createMagnetMaterial('edge');
-    const cornerMagnetMaterial = createMagnetMaterial('corner');
+    const edgeMagnetMaterial = createMagnetMaterial("edge");
+    const cornerMagnetMaterial = createMagnetMaterial("corner");
     this.geos.push(edgeMagnetGeometry, cornerMagnetGeometry);
     this.mats.push(edgeMagnetMaterial, cornerMagnetMaterial);
     const magnetUp = new Vector3(0, 1, 0);
@@ -1254,9 +1252,9 @@ export class CubeEngine {
       mesh.userData.cubieId = id;
 
       const activeFaces = data.home.filter((v) => v !== 0).length;
-      let kind: 'center' | 'edge' | 'corner' = 'center';
-      if (activeFaces === 2) kind = 'edge';
-      if (activeFaces === 3) kind = 'corner';
+      let kind: "center" | "edge" | "corner" = "center";
+      if (activeFaces === 2) kind = "edge";
+      if (activeFaces === 3) kind = "corner";
 
       for (const axis of [0, 1, 2] as const) {
         const sign = data.home[axis];
@@ -1265,16 +1263,17 @@ export class CubeEngine {
         const color = faceColor(axis, sign);
         let mat = stickerMats.get(color)!;
 
-        if (color === 'W' && kind === 'center') {
+        if (color === "W" && kind === "center") {
           mat = new MeshPhysicalMaterial({
-            color: '#ffffff',
+            color: "#ffffff",
             map: this.logoTexture,
             roughness: 0.0,
-            metalness: 0.04,
-            ior: 1.5,
-            clearcoat: 0.9,
-            clearcoatRoughness: 0.03,
-            envMapIntensity: 0.84,
+            metalness: 0.0,
+            ior: 1.45,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.0,
+            specularIntensity: 0.2,
+            envMapIntensity: 1.0,
           });
 
           // Registrar el material para su gestión.
@@ -1284,12 +1283,12 @@ export class CubeEngine {
         const face = new Group();
 
         let bodyGeometry = gan.body[kind];
-        if (kind === 'edge') {
+        if (kind === "edge") {
           const placement = getEdgeMagnetPlacement(data.home);
           if (axis === placement.faceAxis) bodyGeometry = gan.magneticBody.edge;
-        } else if (kind === 'corner') {
+        } else if (kind === "corner") {
           bodyGeometry =
-            cornerBodyVariant(data.home, axis) === 'a'
+            cornerBodyVariant(data.home, axis) === "a"
               ? gan.magneticBody.cornerA
               : gan.magneticBody.cornerB;
         }
@@ -1320,23 +1319,23 @@ export class CubeEngine {
         mesh.add(face);
       }
 
-      if (kind === 'edge') {
+      if (kind === "edge") {
         const placement = getEdgeMagnetPlacement(data.home);
         const magnet = new Mesh(edgeMagnetGeometry, edgeMagnetMaterial);
         magnet.position.copy(placement.center);
         magnet.quaternion.setFromUnitVectors(magnetUp, placement.direction);
-        magnet.name = 'iman-verde';
-        magnet.userData.magneticRole = 'edge';
+        magnet.name = "iman-verde";
+        magnet.userData.magneticRole = "edge";
         magnet.renderOrder = 4;
         mesh.add(magnet);
-      } else if (kind === 'corner') {
+      } else if (kind === "corner") {
         for (const magnetAxis of [0, 1, 2] as const) {
           const placement = getCornerMagnetPlacement(data.home, magnetAxis);
           const magnet = new Mesh(cornerMagnetGeometry, cornerMagnetMaterial);
           magnet.position.copy(placement.center);
           magnet.quaternion.setFromUnitVectors(magnetUp, placement.direction);
           magnet.name = `iman-azul-${magnetAxis}`;
-          magnet.userData.magneticRole = 'corner';
+          magnet.userData.magneticRole = "corner";
           magnet.renderOrder = 4;
           mesh.add(magnet);
         }
@@ -1370,15 +1369,15 @@ export class CubeEngine {
 
   public setHaptics(enabled: boolean) {
     this.hapticsEnabled = enabled;
-    if (!enabled && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function')
+    if (!enabled && typeof navigator !== "undefined" && typeof navigator.vibrate === "function")
       navigator.vibrate(0);
   }
 
   private triggerHaptic(pattern: number | number[]) {
     if (
       !this.hapticsEnabled ||
-      typeof navigator === 'undefined' ||
-      typeof navigator.vibrate !== 'function'
+      typeof navigator === "undefined" ||
+      typeof navigator.vibrate !== "function"
     )
       return;
     try {
@@ -1399,24 +1398,24 @@ export class CubeEngine {
   private buildLights(scene: Scene) {
     // Solo shadowLight proyecta sombra. Ambiente y relleno se quedan bajos
     // para que esa sombra se lea en el plástico y en el suelo.
-    const amb = new AmbientLight('#ffffff', 0.34);
-    const hemi = new HemisphereLight('#f7fbff', '#d5dee8', 0.42);
+    const amb = new AmbientLight("#ffffff", 0.34);
+    const hemi = new HemisphereLight("#f7fbff", "#d5dee8", 0.42);
 
-    this.cameraLight = new DirectionalLight('#ffffff', 0.46);
+    this.cameraLight = new DirectionalLight("#ffffff", 0.46);
     this.cameraLight.position.set(0, 0, 1); // Un poco adelante de la cámara
     this.camera.add(this.cameraLight); // La luz permanece como hija de la cámara.
     scene.add(this.camera); // La cámara debe estar en la escena
 
-    const fill = new DirectionalLight('#9fdfff', 0.2);
+    const fill = new DirectionalLight("#9fdfff", 0.2);
     fill.position.set(-7, 3.2, -4);
 
-    const rim = new DirectionalLight('#ffb25a', 0.22);
+    const rim = new DirectionalLight("#ffb25a", 0.22);
     rim.position.set(-2, 4, -8);
 
     // El cubo está en y = -1, el suelo en y = -3.5 y el techo en y = 3.5.
     // La luz queda dentro de la sala, mirando al cubo. El frustum cubre el cubo
     // y la sombra que cae en el suelo, no toda la habitación.
-    const shadowLight = new DirectionalLight('#ffffff', 1.45);
+    const shadowLight = new DirectionalLight("#ffffff", 1.45);
     shadowLight.position.set(2.4, 3.05, 2.8);
     shadowLight.target.position.set(0, -1, 0);
     shadowLight.castShadow = true;
@@ -1462,7 +1461,7 @@ export class CubeEngine {
   }
 
   public getSaveState() {
-    if (this.phase !== 'playing' && this.phase !== 'won') return null;
+    if (this.phase !== "playing" && this.phase !== "won") return null;
     return {
       history: this.history,
       phase: this.phase,
@@ -1503,7 +1502,7 @@ function pieceFromHit(hit: Intersection, pieces: Piece[]): Piece | null {
   let obj: Object3D | null = hit.object;
 
   while (obj) {
-    if (obj.userData.isCubie === true && typeof obj.userData.cubieId === 'number') {
+    if (obj.userData.isCubie === true && typeof obj.userData.cubieId === "number") {
       return pieces[obj.userData.cubieId as number] ?? null;
     }
     obj = obj.parent;
@@ -1523,7 +1522,7 @@ function dominant(n: Vector3): Axis {
   return 2;
 }
 
-function quatFromOri(ori: Cubie['ori'], q: Quaternion, x: Vector3, y: Vector3, z: Vector3) {
+function quatFromOri(ori: Cubie["ori"], q: Quaternion, x: Vector3, y: Vector3, z: Vector3) {
   x.set(ori[0][0], ori[0][1], ori[0][2]);
   y.set(ori[1][0], ori[1][1], ori[1][2]);
   z.set(ori[2][0], ori[2][1], ori[2][2]);

@@ -23,7 +23,7 @@ const CEILING_Y = 3.5;
 const ROOM_HEIGHT = CEILING_Y - FLOOR_Y;
 const CURVE_SEGMENTS = 256;
 
-const OCEAN = new Color('#7f63ff');
+const OCEAN = new Color('#0200ff');
 const SKY = new Color('#0200ff');
 const MIST = new Color('#0200ff');
 
@@ -42,14 +42,14 @@ function replaceShaderChunk(source: string, chunk: string, replacement: string, 
 function createMeshGradientMaterial(): MeshPhysicalMaterial {
   const material = new MeshPhysicalMaterial({
     color: '#d7eaf3',
-    roughness: 0.46,
+    roughness: 0.5,
     metalness: 0,
-    clearcoat: 0.18,
-    clearcoatRoughness: 0.34,
+    clearcoat: 0.20,
+    clearcoatRoughness: 0.19,
     sheen: 0.62,
     sheenRoughness: 0.4,
     sheenColor: '#f7fbff',
-    specularIntensity: 0.32,
+    specularIntensity: 0.55,
     ior: 1.45,
     envMapIntensity: 0.42,
     side: DoubleSide,
@@ -133,8 +133,8 @@ export function createEscenario(): EscenarioBuild {
   const wall = new Mesh(wallGeometry, material);
   wall.name = 'escenario-pared-cilindrica';
   wall.position.y = (FLOOR_Y + CEILING_Y) / 2;
-  wall.castShadow = false;
-  wall.receiveShadow = false;
+  wall.castShadow = true;
+  wall.receiveShadow = true;
   group.add(wall);
 
   const floorGeometry = new CircleGeometry(ROOM_RADIUS, CURVE_SEGMENTS);
@@ -143,7 +143,7 @@ export function createEscenario(): EscenarioBuild {
   floor.name = 'escenario-suelo';
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = FLOOR_Y;
-  floor.castShadow = false;
+  floor.castShadow = true;
   floor.receiveShadow = true;
   group.add(floor);
 
@@ -153,8 +153,8 @@ export function createEscenario(): EscenarioBuild {
   ceiling.name = 'escenario-techo';
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.y = CEILING_Y;
-  ceiling.castShadow = false;
-  ceiling.receiveShadow = false;
+  ceiling.castShadow = true;
+  ceiling.receiveShadow = true;
   group.add(ceiling);
 
   return { group, geometries, materials: [material], textures: [] };
