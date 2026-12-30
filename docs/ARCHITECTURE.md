@@ -16,7 +16,7 @@ Este documento describe las responsabilidades observadas en la estructura actual
 - `src/game/gan-skin.ts`: geometrías y perfiles de las piezas.
 - `src/game/nucleo-cube.ts`: construcción del núcleo interno.
 - `src/game/escenario.ts`: geometría, materiales y texturas del entorno 3D.
-- `src/lib/`: utilidades y lógica compartida, incluida la infraestructura de multijugador cuando corresponda.
+- `src/lib/`: utilidades y lógica compartida de la aplicación.
 
 ### Flujo de escena
 
@@ -57,7 +57,7 @@ This document describes responsibilities observed in the current structure. Upda
 - `src/game/gan-skin.ts`: piece geometries and profiles.
 - `src/game/nucleo-cube.ts`: internal core construction.
 - `src/game/escenario.ts`: 3D environment geometry, materials and textures.
-- `src/lib/`: shared utilities and logic, including multiplayer infrastructure where applicable.
+- `src/lib/`: shared application utilities and logic.
 
 ### Scene flow
 
