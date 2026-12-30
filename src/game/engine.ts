@@ -704,7 +704,7 @@ export class CubeEngine {
       const candidate = adaptKociembaMoves(algorithm, converted.faceNormals);
       if (validSolution(candidate)) {
         solution = candidate;
-        displayMoves = algorithm.trim().split(/\\s+/).filter(Boolean);
+        displayMoves = algorithm.trim().split(/\s+/).filter(Boolean);
       }
     } catch {
       // Los estados no normalizables usan la inversión exacta del historial.
