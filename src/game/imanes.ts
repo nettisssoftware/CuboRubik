@@ -246,14 +246,14 @@ export function createMagnetGeometry(length: number): CylinderGeometry {
 /** Metal sólido barnizado: Arena para aristas y azul para esquinas, sin emisión neón. */
 export function createMagnetMaterial(role: 'edge' | 'corner'): MeshPhysicalMaterial {
   const edge = role === 'edge';
-  const solidColor = edge ? '#00f20f' : '#ff1800';
+  const solidColor = edge ? '#028dff' : '#028dff';
   return new MeshPhysicalMaterial({
     color: solidColor,
     emissive: '#000000',
     emissiveIntensity: 0,
     metalness: 0.04,
-    roughness: 0.18,
-    clearcoat: 0.55,
+    roughness: 0.6,
+    clearcoat: 1.0,
     clearcoatRoughness: 0.18,
     envMapIntensity: 0.84,
   });

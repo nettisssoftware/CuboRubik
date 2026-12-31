@@ -291,7 +291,7 @@ export class CubeEngine {
       if (this.disposed) return;
 
       // El logo ocupará el 90 % de la superficie.
-      const logoSize = 512 * 0.9;
+      const logoSize = 512 * 0.8;
       const offset = (512 - logoSize) / 2;
 
       // Dibujar el PNG centrado, conservando su transparencia.
@@ -1309,11 +1309,11 @@ export class CubeEngine {
     this.cubeRoot.add(nucleo.group);
 
     const plastic = new MeshPhysicalMaterial({
-      color: "#080808",
+      color: "#FF8102",
       roughness: 0.9,
       metalness: 0.0,
-      clearcoat: 0.0,
-      envMapIntensity: 0.5,
+      clearcoat: 1.0,
+      envMapIntensity: 0.8,
     });
     this.mats.push(plastic);
 
