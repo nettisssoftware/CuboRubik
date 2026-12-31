@@ -4,7 +4,7 @@ import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
 import { createServer, type ViteDevServer } from "vite";
 
 const EPSILON = 1e-6;
-const SPACING = 1.03;
+const SPACING = 1.04;
 
 let server: ViteDevServer;
 let imanes: Record<string, any>;

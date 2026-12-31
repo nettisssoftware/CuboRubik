@@ -31,7 +31,7 @@ const SIZE = 0.94; // Silueta compartida por el cuerpo y el sticker
 const DEPTH = 0.65; // Profundidad del cuerpo negro
 const R = 0.2; // Radio de las esquinas redondeadas
 const SAG = 0.18; // Profundidad del "mordisco" cóncavo de las aristas
-const CORNER_RADIUS = 0; // Aristas y esquinas rectas; el inglete separa los stickers.
+const CORNER_RADIUS = 0.05; // Aristas y esquinas rectas; el inglete separa los stickers.
 
 // El límite se deriva de la tapa posterior nominal de ExtrudeGeometry:
 // z = -DEPTH - bevelThickness. No modifica ni desplaza el núcleo.
@@ -216,7 +216,7 @@ function extrudeSticker(loop: Pt[]): ExtrudeGeometry {
     depth: 0.04,
     bevelEnabled: true,
     bevelThickness: 0.04,
-    bevelSize: 0.02,
+    bevelSize: 0.04,
     bevelSegments: 2,
     curveSegments: 4,
   });
