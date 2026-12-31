@@ -216,7 +216,7 @@ function extrudeSticker(loop: Pt[]): ExtrudeGeometry {
     depth: 0.04,
     bevelEnabled: true,
     bevelThickness: 0.04,
-    bevelSize: 0.05,
+    bevelSize: 0.02,
     bevelSegments: 2,
     curveSegments: 4,
   });
