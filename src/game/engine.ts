@@ -45,7 +45,6 @@ import {
   getEdgeMagnetPlacement,
 } from "./imanes";
 import { createNucleoCore } from "./nucleo-cube";
-import { createPanalMaterial } from "./panal";
 import { FACE_HEX_GLOW } from "./palette";
 import { createEscenario } from "./escenario";
 import { CubeOrbit } from "./orbit-math";
@@ -1309,9 +1308,13 @@ export class CubeEngine {
     this.mats.push(...nucleo.materials);
     this.cubeRoot.add(nucleo.group);
 
-    const panal = createPanalMaterial();
-    const plastic = panal.material;
-    this.geos.push(...panal.textures);
+    const plastic = new MeshPhysicalMaterial({
+      color: "#080808",
+      roughness: 0.9,
+      metalness: 0.0,
+      clearcoat: 0.0,
+      envMapIntensity: 0.5,
+    });
     this.mats.push(plastic);
 
     const stickerMats = new Map<string, MeshPhysicalMaterial>();
