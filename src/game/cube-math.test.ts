@@ -9,9 +9,13 @@ import {
   isValidMoveHistory,
   isValidSavedGame,
   makeScramble,
+  moveQuarters,
+  normalizeQuarters,
   orientationDet,
   rotate90,
   rotateAround,
+  easeTurn,
+  snapTurnQuarters,
   type Axis,
   type Cubie,
   type Dir,
@@ -97,19 +101,52 @@ test("applyQuarters agrees with repeated moves, including ±2 and -1", () => {
 test("scramble then exact inverse is solved and orientations stay proper", () => {
   const moves = makeScramble(32, () => 0.37);
   assert.equal(moves.length, 32);
-  for (let i = 1; i < moves.length; i++) assert.notEqual(moves[i]!.axis, moves[i - 1]!.axis);
+  for (const move of moves) {
+    assert.notEqual(move.layer, 0);
+    assert.ok(move.turns === undefined || move.turns === 2);
+  }
+  for (let i = 1; i < moves.length; i++) {
+    const prev = moves[i - 1]!;
+    const move = moves[i]!;
+    assert.ok(prev.axis !== move.axis || prev.layer !== move.layer);
+  }
+  for (let i = 2; i < moves.length; i++) {
+    const axis = moves[i]!.axis;
+    assert.ok(moves[i - 1]!.axis !== axis || moves[i - 2]!.axis !== axis);
+  }
 
   const cube = createSolved();
-  for (const m of moves) applyMove(cube, m);
+  for (const m of moves) applyQuarters(cube, m.axis, m.layer, moveQuarters(m));
   assert.equal(isSolved(cube), false);
   for (const c of cube) assert.equal(orientationDet(c.ori), 1);
 
   for (let i = moves.length - 1; i >= 0; i--) {
     const m = moves[i]!;
-    applyMove(cube, { axis: m.axis, layer: m.layer, dir: (m.dir * -1) as Dir });
+    const q = moveQuarters(m);
+    applyQuarters(cube, m.axis, m.layer, q === 2 || q === -2 ? q : -q);
   }
   assert.equal(isSolved(cube), true);
   for (const c of cube) assert.deepEqual(c.pos, c.home);
+});
+
+test("turn easing starts immediately and quarter snap respects a flick", () => {
+  assert.equal(easeTurn(0), 0);
+  assert.ok(Math.abs(easeTurn(1) - 1) < 1e-12);
+  // Un ease-in clásico a t=0.08 apenas se ha movido (~0.02). Este no espera.
+  assert.ok(easeTurn(0.08) > 0.15);
+
+  assert.equal(normalizeQuarters(3), -1);
+  assert.equal(normalizeQuarters(-3), 1);
+  assert.equal(normalizeQuarters(4), 0);
+  assert.equal(normalizeQuarters(-2), -2);
+
+  assert.equal(snapTurnQuarters(0, 0), 0);
+  assert.equal(snapTurnQuarters(0.1, 0), 0);
+  assert.equal(snapTurnQuarters(Math.PI / 2, 0), 1);
+  assert.equal(snapTurnQuarters(-Math.PI / 2, 0), -1);
+  assert.equal(snapTurnQuarters(Math.PI * 0.8, 0), 2);
+  assert.equal(snapTurnQuarters(0.12, 8), 1);
+  assert.equal(snapTurnQuarters(-0.12, -8), -1);
 });
 
 test("whole-cube rotations move all cubies together and invert exactly", () => {

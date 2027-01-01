@@ -15,6 +15,8 @@ export type Move = {
   axis: Axis;
   layer: Layer;
   dir: Dir;
+  /** 1 = cuarto de vuelta, 2 = medio giro. Si se omite, es un cuarto. */
+  turns?: 1 | 2;
 };
 
 export type MoveHistoryEntry = {
@@ -106,27 +108,29 @@ export function rotate90(v: Vec3, axis: Axis, dir: Dir): Vec3 {
 }
 
 export function applyMove(cubies: Cubie[], move: Move): void {
+  const steps = move.turns === 2 ? 2 : 1;
+  const dir: Dir = steps === 2 ? 1 : move.dir;
+  for (let step = 0; step < steps; step++) applyQuarter(cubies, move.axis, move.layer, dir);
+}
+
+function applyQuarter(cubies: Cubie[], axis: Axis, layer: Layer, dir: Dir): void {
   for (const c of cubies) {
-    if (c.pos[move.axis] !== move.layer) continue;
-    c.pos = rotate90(c.pos, move.axis, move.dir);
+    if (c.pos[axis] !== layer) continue;
+    c.pos = rotate90(c.pos, axis, dir);
     c.ori = [
-      rotate90(c.ori[0], move.axis, move.dir),
-      rotate90(c.ori[1], move.axis, move.dir),
-      rotate90(c.ori[2], move.axis, move.dir),
+      rotate90(c.ori[0], axis, dir),
+      rotate90(c.ori[1], axis, dir),
+      rotate90(c.ori[2], axis, dir),
     ];
   }
 }
 
 /** `quarters` is a signed multiple of 90° (right-hand). Equivalent mod 4. */
 export function applyQuarters(cubies: Cubie[], axis: Axis, layer: Layer, quarters: number): void {
-  let q = quarters % 4;
-  if (q < 0) q += 4;
+  const q = normalizeQuarters(quarters);
   if (q === 0) return;
-  if (q === 3) {
-    applyMove(cubies, { axis, layer, dir: -1 });
-    return;
-  }
-  for (let i = 0; i < q; i++) applyMove(cubies, { axis, layer, dir: 1 });
+  const dir: Dir = q > 0 ? 1 : -1;
+  for (let i = 0; i < Math.abs(q); i++) applyQuarter(cubies, axis, layer, dir);
 }
 
 /** Rotate the complete cube as three simultaneous, parallel layer turns. */
@@ -186,22 +190,105 @@ export function isSolved(cubies: Cubie[]): boolean {
   return faceIds.size === 6;
 }
 
-export function makeScramble(length = 24, rng: () => number = Math.random): Move[] {
+const SCRAMBLE_FACES: { axis: Axis; layer: Layer }[] = [
+  { axis: 0, layer: 1 },
+  { axis: 0, layer: -1 },
+  { axis: 1, layer: 1 },
+  { axis: 1, layer: -1 },
+  { axis: 2, layer: 1 },
+  { axis: 2, layer: -1 },
+];
+
+/** Cuartos firmados en [-2, -1, 1, 2]. 0 si el giro no cambia nada. */
+export function normalizeQuarters(quarters: number): number {
+  if (!Number.isFinite(quarters)) return 0;
+  const q = Math.trunc(quarters) % 4;
+  if (q === 3) return -1;
+  if (q === -3) return 1;
+  if (q === -2 || q === -1 || q === 1 || q === 2) return q;
+  return 0;
+}
+
+/** Cuartos que realmente aplica un movimiento, incluido el medio giro. */
+export function moveQuarters(move: Move): number {
+  if (move.turns === 2) return move.dir < 0 ? -2 : 2;
+  return move.dir;
+}
+
+/**
+ * Mezcla de caras externas, estilo velocidad: sin capas medias, sin repetir
+ * la misma cara y sin tres giros seguidos en el mismo eje (R L R / U D U).
+ * Un tercio de los movimientos son medios giros. Con un rng constante el
+ * generador sigue avanzando, no se queda bloqueado.
+ */
+export function makeScramble(length = 20, rng: () => number = Math.random): Move[] {
   const moves: Move[] = [];
+  let prevFace = -1;
   let prevAxis: Axis | -1 = -1;
-  const axes: Axis[] = [0, 1, 2];
-  const layers: Layer[] = [-1, 0, 1];
+  let prev2Axis: Axis | -1 = -1;
   let guard = 0;
-  while (moves.length < length && guard < length * 8) {
+
+  const legal = (face: number) => {
+    if (face === prevFace) return false;
+    const axis = SCRAMBLE_FACES[face]!.axis;
+    if (axis === prevAxis && axis === prev2Axis) return false;
+    return true;
+  };
+
+  while (moves.length < length && guard < length * 16) {
     guard++;
-    let axis = axes[Math.floor(rng() * 3)] ?? 0;
-    if (axis === prevAxis) axis = (((axis + 1 + Math.floor(rng() * 2)) % 3) as Axis);
-    const layer = layers[Math.floor(rng() * 3)] ?? 0;
-    const dir: Dir = rng() < 0.5 ? 1 : -1;
-    moves.push({ axis, layer, dir });
-    prevAxis = axis;
+    let face = Math.floor(rng() * 6);
+    if (face < 0 || face > 5) face = 0;
+    let spins = 0;
+    while (spins < 6 && !legal(face)) {
+      face = (face + 1) % 6;
+      spins++;
+    }
+    if (!legal(face)) continue;
+
+    const spec = SCRAMBLE_FACES[face]!;
+    const roll = rng();
+    const turns: 1 | 2 = roll < 1 / 3 ? 2 : 1;
+    const dir: Dir = turns === 2 ? (rng() < 0.5 ? -1 : 1) : roll < 2 / 3 ? 1 : -1;
+    moves.push({
+      axis: spec.axis,
+      layer: spec.layer,
+      dir,
+      ...(turns === 2 ? { turns: 2 as const } : {}),
+    });
+    prev2Axis = prevAxis;
+    prevAxis = spec.axis;
+    prevFace = face;
   }
+
   return moves;
+}
+
+/**
+ * Arranque inmediato (sin ease-in) y llegada con velocidad cero.
+ * f(0) = 0, f(1) = 1, f'(0) > 0, f'(1) = 0.
+ */
+export function easeTurn(t: number): number {
+  const u = Math.max(0, Math.min(1, t));
+  return 1 - (1 - u) ** 2.15;
+}
+
+/**
+ * A qué múltiplo de 90° debe caer la capa al soltar.
+ * Un flick corto confirma el giro; un temblor sin velocidad vuelve a casa.
+ * `angle` en radianes, `vel` en rad/s.
+ */
+export function snapTurnQuarters(angle: number, vel: number): number {
+  const quarter = Math.PI / 2;
+  const predicted = angle + vel * 0.048;
+  let steps = Math.round(predicted / quarter);
+
+  if (Math.abs(predicted) < 0.32 && Math.abs(vel) < 3.1) steps = 0;
+  if (steps === 0 && Math.abs(vel) > 6.2) steps = Math.sign(vel) || 0;
+
+  if (steps > 2) return 2;
+  if (steps < -2) return -2;
+  return steps;
 }
 
 export function identityOri(): Ori {

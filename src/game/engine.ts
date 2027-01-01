@@ -21,16 +21,19 @@ import {
   applyQuarters,
   applyWholeRotation,
   createSolved,
+  easeTurn,
   faceColor,
   isSolved,
-  makeScramble,
-  rotateAround,
   isValidSavedGame,
+  makeScramble,
+  moveQuarters,
+  normalizeQuarters,
+  rotateAround,
+  snapTurnQuarters,
   type Axis,
   type Cubie,
   type Dir,
   type Layer,
-  type Move,
   type MoveHistoryEntry,
   type Vec3,
 } from "./cube-math";
@@ -87,13 +90,26 @@ type Anim = {
   bases: Basis[];
   user: boolean;
   sound: boolean;
+  /** "ease": giro pedido. "spring": la capa sigue la velocidad del dedo al soltar. */
+  mode: "ease" | "spring";
+  angle: number;
+  vel: number;
+};
+
+type PendingTurn = {
+  axis: Axis;
+  layer: Layer | null;
+  quarters: number;
+  user: boolean;
+  sound: boolean;
 };
 
 const SPACING = 1.04;
 const AXIS_VEC = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
 
-const TURN_MS = 0.18;
-const SCRAMBLE_MS = 0.092;
+// Un cuarto de vuelta pedido dura menos de una décima: sale ya, sin ease-in.
+const TURN_MS = 0.088;
+const SCRAMBLE_MS = 0.066;
 
 class Sfx {
   private ctx: AudioContext | null = null;
@@ -195,7 +211,7 @@ export class CubeEngine {
 
   phase: Phase = "ready";
 
-  private queue: Move[] = [];
+  private queue: PendingTurn[] = [];
   private anim: Anim | null = null;
 
   // Textura del logo y recurso de imagen asíncrono.
@@ -398,11 +414,14 @@ export class CubeEngine {
       e.metaKey ||
       e.altKey ||
       this.phase === "scrambling" ||
-      this.anim !== null ||
-      this.queue.length > 0 ||
-      this.slice !== null
+      this.slice !== null ||
+      this.mode === "slice" ||
+      this.mode === "pending"
     )
       return false;
+
+    // El giro que ya se ve no bloquea el siguiente: se encola y sale al terminar.
+    if ((this.anim ? 1 : 0) + this.queue.length >= 3) return false;
 
     const target = e.target;
     if (
@@ -465,27 +484,11 @@ export class CubeEngine {
     e.preventDefault();
 
     if (wholeCube) {
-      this.animateWholeRotation(axis, dir);
+      this.enqueueTurn(axis, null, dir, this.phase === "playing", true);
     } else if (layer !== null) {
-      this.enqueueQuarters(axis, layer, dir, true, true);
+      this.enqueueTurn(axis, layer, dir, true, true);
     }
     return true;
-  }
-
-  private animateWholeRotation(axis: Axis, dir: Dir) {
-    if (this.anim || this.queue.length > 0 || this.slice) return;
-    this.anim = {
-      axis,
-      layer: null,
-      from: 0,
-      to: (dir * Math.PI) / 2,
-      elapsed: 0,
-      dur: this.reduced ? 0.04 : TURN_MS,
-      quarters: dir,
-      bases: this.capture(axis, null),
-      user: this.phase === "playing",
-      sound: true,
-    };
   }
 
   onPointerDown(e: PointerEvent) {
@@ -577,7 +580,7 @@ export class CubeEngine {
       const tdy = e.clientY - this.downY;
       const dist = Math.hypot(tdx, tdy);
 
-      if (dist < 11) return;
+      if (dist < 7) return;
 
       const choice = this.chooseAxis(tdx, tdy, dist);
 
@@ -721,19 +724,22 @@ export class CubeEngine {
     this.pointers.clear();
     this.pendingPiece = null;
     this.assistedSolving = true;
-    this.solverMoveSteps = solution.map((move) => Math.abs(move.quarters));
+    this.solverMoveSteps = solution.map((move) => Math.abs(normalizeQuarters(move.quarters)));
     this.currentSolverDisplayMoves = displayMoves;
     this.solverMoveIndex = 0;
     this.solverMoveRemaining = this.solverMoveSteps[0] ?? 0;
     this.hooks.onSolverSequence(displayMoves, 0);
     for (const move of solution) {
-      const direction: Dir = move.quarters < 0 ? -1 : 1;
-      for (let i = 0; i < Math.abs(move.quarters); i++) {
-        this.queue.push({ axis: move.axis, layer: move.layer, dir: direction });
-      }
+      const quarters = normalizeQuarters(move.quarters);
+      if (quarters === 0) continue;
+      this.queue.push({
+        axis: move.axis,
+        layer: move.layer,
+        quarters,
+        user: false,
+        sound: true,
+      });
     }
-    this.pumpUser = false;
-    this.pumpSound = true;
     this.pump();
     return true;
   }
@@ -757,7 +763,7 @@ export class CubeEngine {
     this.phase = "playing";
     this.hooks.onPhase(this.phase);
 
-    this.enqueueQuarters(1, 1, -1, true, true);
+    this.enqueueTurn(1, 1, -1, true, true);
   }
 
   private beginScramble() {
@@ -777,7 +783,7 @@ export class CubeEngine {
     this.hooks.onPhase(this.phase);
     this.onStateChange?.();
 
-    this.queue.push(...makeScramble(this.reduced ? 16 : 24));
+    this.pushScramble(this.reduced ? 12 : 20);
     this.pump();
   }
 
@@ -790,53 +796,110 @@ export class CubeEngine {
     if (this.onStateChange) this.onStateChange();
   }
 
-  private enqueueQuarters(
+  private enqueueTurn(
     axis: Axis,
-    layer: Layer,
+    layer: Layer | null,
     quarters: number,
     user: boolean,
     sound: boolean,
   ) {
-    const q = ((quarters % 4) + 4) % 4;
+    const q = normalizeQuarters(quarters);
     if (q === 0) return;
 
-    const dir: Dir = q === 3 ? -1 : 1;
-    const steps = q === 3 ? 1 : q;
+    if (this.extendInFlight(axis, layer, q, user, sound)) return;
 
-    for (let i = 0; i < steps; i++) {
-      this.queue.push({ axis, layer, dir });
+    const last = this.queue[this.queue.length - 1];
+    if (last && last.axis === axis && last.layer === layer && last.user === user) {
+      const sum = last.quarters + q;
+      if (canMergeQuarters(last.quarters, q)) {
+        if (sum === 0) this.queue.pop();
+        else last.quarters = sum;
+        last.sound = last.sound || sound;
+        this.pump();
+        return;
+      }
     }
 
-    if (!this.anim) this.pumpUser = user;
-
-    this.pumpSound = sound;
+    this.queue.push({ axis, layer, quarters: q, user, sound });
     this.pump();
-
-    this.pumpUser = false;
-    this.pumpSound = true;
   }
 
-  private pumpUser = false;
-  private pumpSound = true;
+  /** Si el giro en curso es la misma capa, alarga o cancela sin frenar en 90°. */
+  private extendInFlight(
+    axis: Axis,
+    layer: Layer | null,
+    quarters: number,
+    user: boolean,
+    sound: boolean,
+  ): boolean {
+    const anim = this.anim;
+    if (!anim || anim.mode !== "ease" || anim.axis !== axis || anim.layer !== layer || anim.user !== user) {
+      return false;
+    }
+    if (!canMergeQuarters(anim.quarters, quarters)) return false;
+
+    const sum = anim.quarters + quarters;
+    const t = anim.dur <= 0 ? 1 : Math.min(1, anim.elapsed / anim.dur);
+    const current = anim.from + (anim.to - anim.from) * easeTurn(t);
+    const target = (sum * Math.PI) / 2;
+
+    if (sum === 0 && Math.abs(current) < 0.012) {
+      this.anim = null;
+      this.syncAll();
+      this.pump();
+      return true;
+    }
+
+    anim.quarters = sum;
+    anim.from = current;
+    anim.to = target;
+    anim.elapsed = 0;
+    anim.dur = this.turnDuration(target - current);
+    anim.sound = anim.sound || sound;
+    anim.angle = current;
+    return true;
+  }
+
+  private pushScramble(length: number) {
+    for (const move of makeScramble(length)) {
+      const quarters = moveQuarters(move);
+      if (quarters === 0) continue;
+      this.queue.push({
+        axis: move.axis,
+        layer: move.layer,
+        quarters,
+        user: false,
+        sound: true,
+      });
+    }
+  }
+
+  private turnDuration(span: number): number {
+    const quarters = Math.abs(span) / (Math.PI / 2);
+    const base = this.phase === "scrambling" ? SCRAMBLE_MS : TURN_MS;
+    const dur = base * Math.min(1.32, Math.max(0.4, quarters));
+    return this.reduced ? Math.min(0.028, dur) : dur;
+  }
 
   private pump(): boolean {
     if (this.anim || this.queue.length === 0) return false;
 
     const move = this.queue.shift()!;
-    const user = this.pumpUser && this.phase === "playing";
-    const dur = this.phase === "scrambling" ? SCRAMBLE_MS : TURN_MS;
-
+    const to = (move.quarters * Math.PI) / 2;
     const anim: Anim = {
       axis: move.axis,
       layer: move.layer,
       from: 0,
-      to: (move.dir * Math.PI) / 2,
+      to,
       elapsed: 0,
-      dur: this.reduced ? Math.min(0.04, dur) : dur,
-      quarters: move.dir,
+      dur: this.turnDuration(to),
+      quarters: move.quarters,
       bases: this.capture(move.axis, move.layer),
-      user,
-      sound: this.pumpSound,
+      user: move.user && this.phase === "playing",
+      sound: move.sound,
+      mode: "ease",
+      angle: 0,
+      vel: 0,
     };
     this.anim = anim;
     this.announceValidStartMove(anim);
@@ -844,30 +907,50 @@ export class CubeEngine {
     return true;
   }
 
-  private updateMotion(dt: number) {
+  private updateMotion(dt: number, depth = 0) {
     if (this.slice) {
       this.pose(this.slice.bases, this.slice.axis, this.slice.angle);
       return;
     }
 
-    if (!this.anim) return;
-
     const anim = this.anim;
+    if (!anim) return;
+
+    if (anim.mode === "spring") {
+      // Paso analítico (críticamente amortiguado): estable con cualquier dt,
+      // sale al instante y no rebota al pasar el ángulo exacto.
+      const omega = 46;
+      const x0 = anim.angle - anim.to;
+      const B = anim.vel + omega * x0;
+      const e = Math.exp(-omega * dt);
+      const x = (x0 + B * dt) * e;
+      const v = (B - omega * (x0 + B * dt)) * e;
+      anim.elapsed += dt;
+      const crossed = x0 !== 0 && x * x0 < 0;
+      const settled = crossed || (Math.abs(x) < 0.0006 && Math.abs(v) < 0.035) || anim.elapsed >= 0.13;
+      if (settled) {
+        this.pose(anim.bases, anim.axis, anim.to);
+        this.commitAnim(anim, 0, depth);
+        return;
+      }
+      anim.angle = anim.to + x;
+      anim.vel = v;
+      this.pose(anim.bases, anim.axis, anim.angle);
+      return;
+    }
 
     anim.elapsed += dt;
-
-    const t = Math.min(1, anim.elapsed / anim.dur);
-    const e = easeInOutCubic(t);
-    const angle = anim.from + (anim.to - anim.from) * e;
-
+    const t = anim.dur <= 0 ? 1 : Math.min(1, anim.elapsed / anim.dur);
+    const angle = t >= 1 ? anim.to : anim.from + (anim.to - anim.from) * easeTurn(t);
     this.pose(anim.bases, anim.axis, angle);
 
     if (t < 1) return;
 
-    this.commitAnim(anim);
+    const leftover = Math.min(0.05, Math.max(0, anim.elapsed - anim.dur));
+    this.commitAnim(anim, leftover, depth);
   }
 
-  private commitAnim(anim: Anim) {
+  private commitAnim(anim: Anim, leftover = 0, depth = 0) {
     if (anim.quarters !== 0) {
       if (anim.layer === null) {
         applyWholeRotation(this.pieces, anim.axis, anim.quarters);
@@ -895,8 +978,8 @@ export class CubeEngine {
     this.syncAll();
     this.anim = null;
 
-    if (this.assistedSolving && this.solverMoveSteps.length > 0) {
-      this.solverMoveRemaining -= 1;
+    if (this.assistedSolving && this.solverMoveSteps.length > 0 && anim.quarters !== 0) {
+      this.solverMoveRemaining -= Math.abs(anim.quarters);
       if (this.solverMoveRemaining <= 0) {
         this.solverMoveIndex += 1;
         if (this.solverMoveIndex >= this.solverMoveSteps.length) {
@@ -913,13 +996,19 @@ export class CubeEngine {
     }
 
     const more = this.pump();
+    if (more && this.anim && depth < 4) {
+      // El siguiente giro empieza en este mismo frame: no hay pose quieta entre medias.
+      const kick = leftover > 0.0004 ? leftover : 0.001;
+      this.updateMotion(kick, depth + 1);
+      return;
+    }
     if (more) return;
 
     if (this.phase === "scrambling") {
       if (isSolved(this.pieces) && this.retries < 1) {
         this.retries += 1;
-        this.queue.push(...makeScramble(16));
-        this.pump();
+        this.pushScramble(16);
+        if (this.pump() && this.anim && depth < 4) this.updateMotion(0.001, depth + 1);
         return;
       }
 
@@ -992,50 +1081,95 @@ export class CubeEngine {
 
     const dAngle = (pixels / pxPerWorld / radius) * this.moveSens;
 
-    slice.angle = clamp(slice.angle + dAngle, -Math.PI * 1.2, Math.PI * 1.2);
+    slice.angle = clamp(slice.angle + dAngle, -Math.PI * 1.15, Math.PI * 1.15);
 
     const now = performance.now();
     const dt = (now - slice.lastT) / 1000;
 
-    if (dt > 0.001 && dt < 0.08) {
+    if (dt > 0.001 && dt < 0.05) {
       const inst = (slice.angle - slice.lastAngle) / dt;
-      slice.vel = slice.vel * 0.55 + inst * 0.45;
+      slice.vel = slice.vel * 0.25 + inst * 0.75;
     }
 
     slice.lastAngle = slice.angle;
     slice.lastT = now;
+    this.pose(slice.bases, slice.axis, slice.angle);
   }
 
   private releaseSlice() {
     const slice = this.slice;
     if (!slice) return;
 
-    const quarters = snapQuarters(slice.angle, slice.vel);
+    const quarters = snapTurnQuarters(slice.angle, slice.vel);
     const target = (quarters * Math.PI) / 2;
 
     this.slice = null;
 
-    if (Math.abs(target - slice.angle) < 0.001 && quarters === 0) {
-      this.syncAll();
+    if (Math.abs(target - slice.angle) < 0.0008) {
+      if (quarters === 0) {
+        this.syncAll();
+        return;
+      }
+      this.anim = {
+        axis: slice.axis,
+        layer: slice.layer,
+        from: target,
+        to: target,
+        elapsed: 0,
+        dur: 0,
+        quarters,
+        bases: slice.bases,
+        user: true,
+        sound: true,
+        mode: "ease",
+        angle: target,
+        vel: 0,
+      };
+      this.announceValidStartMove(this.anim);
+      this.commitAnim(this.anim);
       return;
     }
 
-    const anim: Anim = {
+    let vel = slice.vel;
+    const dist = target - slice.angle;
+    if (vel * dist <= 0) vel = 0;
+
+    if (this.reduced) {
+      this.anim = {
+        axis: slice.axis,
+        layer: slice.layer,
+        from: slice.angle,
+        to: target,
+        elapsed: 0,
+        dur: 0.02,
+        quarters,
+        bases: slice.bases,
+        user: true,
+        sound: quarters !== 0,
+        mode: "ease",
+        angle: slice.angle,
+        vel: 0,
+      };
+      this.announceValidStartMove(this.anim);
+      return;
+    }
+
+    this.anim = {
       axis: slice.axis,
       layer: slice.layer,
       from: slice.angle,
       to: target,
       elapsed: 0,
-      dur: this.reduced
-        ? 0.04
-        : Math.max(0.14, (TURN_MS * Math.abs(target - slice.angle)) / (Math.PI / 2)),
+      dur: 0,
       quarters,
       bases: slice.bases,
       user: true,
       sound: quarters !== 0,
+      mode: "spring",
+      angle: slice.angle,
+      vel,
     };
-    this.anim = anim;
-    this.announceValidStartMove(anim);
+    this.announceValidStartMove(this.anim);
   }
 
   private cancelSlice(instant: boolean) {
@@ -1055,11 +1189,14 @@ export class CubeEngine {
       from: slice.angle,
       to: 0,
       elapsed: 0,
-      dur: 0.12,
+      dur: this.turnDuration(slice.angle),
       quarters: 0,
       bases: slice.bases,
       user: false,
       sound: false,
+      mode: "ease",
+      angle: slice.angle,
+      vel: 0,
     };
   }
 
@@ -1104,11 +1241,11 @@ export class CubeEngine {
 
     if (!best) return null;
 
-    if (Math.abs(best.score) < dist * 0.28) {
-      return dist < 30 ? "wait" : null;
+    if (Math.abs(best.score) < dist * 0.22) {
+      return dist < 20 ? "wait" : null;
     }
 
-    if (dist < 26 && second > 0 && Math.abs(best.score) < second * 1.25) {
+    if (dist < 16 && second > 0 && Math.abs(best.score) < second * 1.18) {
       return "wait";
     }
 
@@ -1255,14 +1392,17 @@ export class CubeEngine {
   }
 
   private pose(bases: Basis[], axis: Axis, angle: number) {
-    this.tmpQ.setFromAxisAngle(AXIS_VEC[axis], angle);
+    const quarter = Math.PI / 2;
+    const nearest = Math.round(angle / quarter) * quarter;
+    const use = Math.abs(angle - nearest) < 0.00045 ? nearest : angle;
+    this.tmpQ.setFromAxisAngle(AXIS_VEC[axis], use);
 
     for (const b of bases) {
-      const p = rotateAround(b.pos, axis, angle);
+      const p = rotateAround(b.pos, axis, use);
 
       b.piece.mesh.position.set(p[0] * SPACING, p[1] * SPACING, p[2] * SPACING);
 
-      b.piece.mesh.quaternion.copy(this.tmpQ).multiply(b.quat);
+      b.piece.mesh.quaternion.copy(this.tmpQ).multiply(b.quat).normalize();
     }
   }
 
@@ -1642,30 +1782,16 @@ function quatFromOri(ori: Cubie["ori"], q: Quaternion, x: Vector3, y: Vector3, z
 
 const basisM = new Matrix4();
 
-function easeInOutCubic(t: number) {
-  return t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+function canMergeQuarters(current: number, extra: number): boolean {
+  const sum = current + extra;
+  if (Math.abs(sum) > 2) return false;
+  if (sum === 0) return true;
+  if (current === 0) return true;
+  return Math.sign(sum) === Math.sign(current);
 }
 
 function clamp(v: number, min: number, max: number) {
   return Math.max(min, Math.min(max, v));
-}
-
-function snapQuarters(angle: number, vel: number): number {
-  const q = Math.PI / 2;
-  let guess = angle;
-
-  if (Math.abs(vel) > 2.4) {
-    guess += Math.sign(vel) * q * 0.42;
-  }
-
-  let steps = Math.round(guess / q);
-  steps = clamp(steps, -2, 2);
-
-  if (Math.abs(angle) < 0.2 && Math.abs(vel) < 2.4) {
-    steps = 0;
-  }
-
-  return steps;
 }
 
 declare global {
