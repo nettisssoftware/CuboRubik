@@ -3,6 +3,7 @@ import {
   BufferGeometry,
   Euler,
   ExtrudeGeometry,
+  Matrix4,
   Quaternion,
   Shape,
   ShapeUtils,
@@ -13,7 +14,7 @@ import {
 import type { Axis, Vec3 } from './cube-math';
 import { CUBE_SPACING, FACE_OFFSET, SHELL_RADIUS } from './nucleo-cube';
 import { Brush, Evaluator, SUBTRACTION } from 'three-bvh-csg';
-import { createIntegratedMagneticBodies } from './imanes';
+import { createIntegratedMagneticBodies, createSolidCubieBodies } from './imanes';
 
 export type TileKind = 'center' | 'edge' | 'corner';
 
@@ -25,6 +26,8 @@ export type GanGeos = {
     cornerA: BufferGeometry;
     cornerB: BufferGeometry;
   };
+  /** 1 cuerpo sólido unificado por cubie (6 centros, 12 aristas, 8 esquinas = 26 cubies). */
+  cubieBody: Record<TileKind, BufferGeometry>;
   sticker: Record<TileKind, BufferGeometry>;
   all: BufferGeometry[];
 };
@@ -65,11 +68,18 @@ export function createGanGeometries(): GanGeos {
     corner: clipToMiter(extrudeSticker(loopCorner), cornerMiter),
   };
   const magneticBody = createIntegratedMagneticBodies(body.edge, body.corner);
+  const cubieBody = createSolidCubieBodies(body.center, body.edge, body.corner);
   return {
     body,
     magneticBody,
+    cubieBody,
     sticker,
-    all: [...Object.values(body), ...Object.values(magneticBody), ...Object.values(sticker)],
+    all: [
+      ...Object.values(body),
+      ...Object.values(magneticBody),
+      ...Object.values(cubieBody),
+      ...Object.values(sticker),
+    ],
   };
 }
 
@@ -229,7 +239,7 @@ function extrudeSticker(loop: Pt[]): ExtrudeGeometry {
 
 type MiterPlane = { normal: Vector3; constant: number };
 
-function facePlacement(kind: TileKind, home: Vec3, axis: Axis) {
+export function facePlacement(kind: TileKind, home: Vec3, axis: Axis) {
   const sign = home[axis];
   const euler = new Euler();
   const pos = new Vector3();
@@ -247,6 +257,25 @@ function facePlacement(kind: TileKind, home: Vec3, axis: Axis) {
   const roll = ganRoll(home, axis, kind);
   if (roll) quaternion.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), roll));
   return { pos, quaternion };
+}
+
+export function cubieBodyQuaternion(home: Vec3, kind: TileKind): Quaternion {
+  if (kind === 'center') {
+    const axis = ([0, 1, 2] as Axis[]).find((a) => home[a] !== 0) ?? 2;
+    return facePlacement('center', home, axis).quaternion;
+  }
+  if (kind === 'edge') {
+    const active = ([0, 1, 2] as Axis[]).filter((a) => home[a] !== 0);
+    const v1 = new Vector3().setComponent(active[0]!, home[active[0]!]!);
+    const v2 = new Vector3().setComponent(active[1]!, home[active[1]!]!);
+    const v3 = new Vector3().crossVectors(v1, v2);
+    return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(v1, v2, v3));
+  }
+  const [sx, sy, sz] = home;
+  const v1 = sx * sy * sz > 0 ? new Vector3(sx, 0, 0) : new Vector3(0, sy, 0);
+  const v2 = sx * sy * sz > 0 ? new Vector3(0, sy, 0) : new Vector3(sx, 0, 0);
+  const v3 = new Vector3(0, 0, sz);
+  return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(v1, v2, v3));
 }
 
 /** Planos locales de un sticker: se queda de su lado de la bisectriz, a MITER_GAP/2. */
@@ -306,6 +335,7 @@ export function removeDegenerateTriangles(geometry: BufferGeometry): BufferGeome
   result.setAttribute('position', new BufferAttribute(new Float32Array(keptPos), 3));
   result.setAttribute('uv', new BufferAttribute(new Float32Array(keptUv), 2));
   result.setIndex(Array.from({ length: keptPos.length / 3 }, (_, index) => index));
+  result.computeVertexNormals();
   result.name = geometry.name;
   result.userData = geometry.userData;
   if (source !== geometry) source.dispose();

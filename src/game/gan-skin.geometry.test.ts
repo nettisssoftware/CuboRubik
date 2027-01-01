@@ -6,12 +6,16 @@ import { createServer, type ViteDevServer } from "vite";
 let server: ViteDevServer;
 let geometries: Awaited<ReturnType<typeof loadGeometries>>;
 let magnetic: Record<string, any>;
+let ganModule: Record<string, any>;
+let cubeMath: Record<string, any>;
 
 async function loadGeometries() {
-  const module = await server.ssrLoadModule("/src/game/gan-skin.ts");
+  ganModule = await server.ssrLoadModule("/src/game/gan-skin.ts");
   magnetic = await server.ssrLoadModule("/src/game/imanes.ts");
-  return module.createGanGeometries() as {
+  cubeMath = await server.ssrLoadModule("/src/game/cube-math.ts");
+  return ganModule.createGanGeometries() as {
     body: Record<"center" | "edge" | "corner", import("three").BufferGeometry>;
+    cubieBody: Record<"center" | "edge" | "corner", import("three").BufferGeometry>;
     sticker: Record<"center" | "edge" | "corner", import("three").BufferGeometry>;
     all: import("three").BufferGeometry[];
   };
@@ -109,5 +113,46 @@ describe("holgura y diámetro de los imanes laterales", () => {
       const gap: number = stickerBack - (local.center.z + radius);
       assert.ok(Math.abs(gap - 0.10) < 1e-6, `esquina ${home}: holgura real ${gap}`);
     }
+  });
+});
+
+describe("26 cubies negros sólidos y 54 stickers", () => {
+  it("genera 1 cuerpo sólido por cada cubie (6 centros, 12 aristas, 8 esquinas) y 54 caras de sticker", () => {
+    const cubies = cubeMath.createSolved();
+
+    assert.equal(cubies.length, 26);
+
+    let stickerCount = 0;
+    let bodyCount = 0;
+    for (const cubie of cubies) {
+      const activeFaces = cubie.home.filter((v: number) => v !== 0).length;
+      const kind = activeFaces === 1 ? "center" : activeFaces === 2 ? "edge" : "corner";
+      const bodyGeo = geometries.cubieBody[kind];
+      assert.ok(bodyGeo.getAttribute("position").count > 0);
+      assert.ok(bodyGeo.boundingBox);
+
+      const q = ganModule.cubieBodyQuaternion(cubie.home, kind);
+      assert.ok(Number.isFinite(q.x) && Number.isFinite(q.y) && Number.isFinite(q.z) && Number.isFinite(q.w));
+
+      if (kind === "edge") {
+        const placement = magnetic.getEdgeMagnetPlacement(cubie.home);
+        const mesh = new Mesh(bodyGeo, new MeshBasicMaterial());
+        mesh.quaternion.copy(q);
+        mesh.updateMatrixWorld(true);
+        const origin = placement.center.clone().addScaledVector(placement.direction, -0.7);
+        assert.equal(
+          new Raycaster(origin, placement.direction).intersectObject(mesh).length,
+          0,
+          `arista sólida ${cubie.home}: el canal magnético debe estar abierto`,
+        );
+        mesh.material.dispose();
+      }
+
+      bodyCount++;
+      stickerCount += activeFaces;
+    }
+
+    assert.equal(bodyCount, 26);
+    assert.equal(stickerCount, 54);
   });
 });

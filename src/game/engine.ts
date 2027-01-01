@@ -37,9 +37,8 @@ import {
   type MoveHistoryEntry,
   type Vec3,
 } from "./cube-math";
-import { createGanGeometries, ganRoll } from "./gan-skin";
+import { createGanGeometries, cubieBodyQuaternion, ganRoll } from "./gan-skin";
 import {
-  cornerBodyVariant,
   CORNER_MAGNET_LENGTH,
   createMagnetGeometry,
   createMagnetMaterial,
@@ -1492,6 +1491,12 @@ export class CubeEngine {
       if (activeFaces === 2) kind = "edge";
       if (activeFaces === 3) kind = "corner";
 
+      const solidBody = new Mesh(gan.cubieBody[kind], plastic);
+      solidBody.quaternion.copy(cubieBodyQuaternion(data.home, kind));
+      solidBody.userData.isCubieBody = true;
+      solidBody.userData.cubieKind = kind;
+      mesh.add(solidBody);
+
       for (const axis of [0, 1, 2] as const) {
         const sign = data.home[axis];
         if (sign === 0) continue;
@@ -1517,21 +1522,6 @@ export class CubeEngine {
         }
 
         const face = new Group();
-
-        let bodyGeometry = gan.body[kind];
-        if (kind === "edge") {
-          const placement = getEdgeMagnetPlacement(data.home);
-          if (axis === placement.faceAxis) bodyGeometry = gan.magneticBody.edge;
-        } else if (kind === "corner") {
-          bodyGeometry =
-            cornerBodyVariant(data.home, axis) === "a"
-              ? gan.magneticBody.cornerA
-              : gan.magneticBody.cornerB;
-        }
-        const body = new Mesh(bodyGeometry, plastic);
-        body.position.z = 0;
-        face.add(body);
-
         const sticker = new Mesh(gan.sticker[kind], mat);
         sticker.userData.stickerColor = color;
         sticker.position.z = 0;

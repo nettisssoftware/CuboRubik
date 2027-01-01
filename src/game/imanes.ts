@@ -6,9 +6,9 @@ import {
   Quaternion,
   Vector3,
 } from 'three';
-import { Brush, Evaluator, SUBTRACTION } from 'three-bvh-csg';
+import { ADDITION, Brush, Evaluator, SUBTRACTION } from 'three-bvh-csg';
 import type { Axis, Vec3 } from './cube-math';
-import { ganRoll, removeDegenerateTriangles, type TileKind } from './gan-skin';
+import { facePlacement, ganRoll, removeDegenerateTriangles, type TileKind } from './gan-skin';
 import { FACE_OFFSET, SHELL_RADIUS } from './nucleo-cube';
 
 /** Ancho nominal de la silueta GAN (SIZE en gan-skin). */
@@ -237,6 +237,88 @@ function boreCornerVariant(
     CORNER_CUTTER_LENGTH,
     label,
   );
+}
+
+export function createSolidCubieBodies(
+  centerBody: BufferGeometry,
+  edgeBody: BufferGeometry,
+  cornerBody: BufferGeometry,
+): { center: BufferGeometry; edge: BufferGeometry; corner: BufferGeometry } {
+  const evaluator = new Evaluator();
+  evaluator.useGroups = false;
+
+  // Centro: 1 placa posicionada en +Z * FACE_OFFSET respecto al origen del cubie
+  const center = centerBody.clone();
+  center.translate(0, 0, FACE_OFFSET);
+  center.computeBoundingBox();
+  center.computeBoundingSphere();
+  center.name = 'gan-cubie-solid-center';
+
+  const buildOrientedPlate = (source: BufferGeometry, home: Vec3, axis: Axis, kind: TileKind) => {
+    const { pos, quaternion } = facePlacement(kind, home, axis);
+    const geo = source.clone();
+    geo.applyQuaternion(quaternion);
+    geo.translate(pos.x, pos.y, pos.z);
+    return geo;
+  };
+
+  // Arista canónica [1, 1, 0]: unión de las placas +X y +Y + perforación magnética única
+  const edgeHome: Vec3 = [1, 1, 0];
+  const e0 = buildOrientedPlate(edgeBody, edgeHome, 0, 'edge');
+  const e1 = buildOrientedPlate(edgeBody, edgeHome, 1, 'edge');
+  const eb0 = new Brush(e0);
+  const eb1 = new Brush(e1);
+  eb0.updateMatrixWorld(true);
+  eb1.updateMatrixWorld(true);
+  const edgeUnion = removeDegenerateTriangles(evaluator.evaluate(eb0, eb1, ADDITION).geometry);
+  e0.dispose();
+  e1.dispose();
+
+  const edgePlacement = getEdgeMagnetPlacement(edgeHome);
+  const edge = createMagneticBoreGeometry(
+    edgeUnion,
+    edgePlacement.center,
+    edgePlacement.direction,
+    EDGE_CUTTER_LENGTH,
+    'solid-edge',
+  );
+  edgeUnion.dispose();
+  edge.name = 'gan-cubie-solid-edge';
+
+  // Esquina canónica [1, 1, 1]: unión de las 3 placas (+X, +Y, +Z) + 3 cavidades azules
+  const cornerHome: Vec3 = [1, 1, 1];
+  const c0 = buildOrientedPlate(cornerBody, cornerHome, 0, 'corner');
+  const c1 = buildOrientedPlate(cornerBody, cornerHome, 1, 'corner');
+  const c2 = buildOrientedPlate(cornerBody, cornerHome, 2, 'corner');
+  const cb0 = new Brush(c0);
+  const cb1 = new Brush(c1);
+  const cb2 = new Brush(c2);
+  cb0.updateMatrixWorld(true);
+  cb1.updateMatrixWorld(true);
+  cb2.updateMatrixWorld(true);
+  const c01 = evaluator.evaluate(cb0, cb1, ADDITION);
+  c01.updateMatrixWorld(true);
+  let cornerUnion = removeDegenerateTriangles(evaluator.evaluate(c01, cb2, ADDITION).geometry);
+  c0.dispose();
+  c1.dispose();
+  c2.dispose();
+  c01.geometry.dispose();
+
+  for (const axis of [0, 1, 2] as const) {
+    const placement = getCornerMagnetPlacement(cornerHome, axis);
+    const next = createMagneticBoreGeometry(
+      cornerUnion,
+      placement.cavityCenter,
+      placement.direction,
+      CORNER_CUTTER_LENGTH,
+      `solid-corner-${axis}`,
+    );
+    cornerUnion.dispose();
+    cornerUnion = next;
+  }
+  cornerUnion.name = 'gan-cubie-solid-corner';
+
+  return { center, edge, corner: cornerUnion };
 }
 
 export function createMagnetGeometry(length: number): CylinderGeometry {
