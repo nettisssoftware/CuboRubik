@@ -37,8 +37,8 @@ export const EXTERIOR_Z = -0.05;
  */
 export const MIN_INNER_Z = Number.POSITIVE_INFINITY;
 
-/** La esfera física y la cáscara interior usan el mismo radio, sin holgura. */
-const CORE_RADIUS = SHELL_RADIUS;
+/** Holgura mínima (0.002) respecto a SHELL_RADIUS para evitar penetración por teselado y z-fighting. */
+const CORE_RADIUS = SHELL_RADIUS - 0.002;
 
 export type NucleoBuild = {
   group: Group;

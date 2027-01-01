@@ -8,7 +8,7 @@ import {
 } from 'three';
 import { Brush, Evaluator, SUBTRACTION } from 'three-bvh-csg';
 import type { Axis, Vec3 } from './cube-math';
-import { ganRoll, type TileKind } from './gan-skin';
+import { ganRoll, removeDegenerateTriangles, type TileKind } from './gan-skin';
 import { FACE_OFFSET, SHELL_RADIUS } from './nucleo-cube';
 
 /** Ancho nominal de la silueta GAN (SIZE en gan-skin). */
@@ -172,7 +172,7 @@ export function createMagneticBoreGeometry(
   cutterBrush.updateMatrixWorld(true);
   const evaluator = new Evaluator();
   evaluator.useGroups = false;
-  const geometry = evaluator.evaluate(bodyBrush, cutterBrush, SUBTRACTION).geometry;
+  const geometry = removeDegenerateTriangles(evaluator.evaluate(bodyBrush, cutterBrush, SUBTRACTION).geometry);
   geometry.computeVertexNormals();
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();

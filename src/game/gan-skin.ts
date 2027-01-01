@@ -5,7 +5,9 @@ import {
   ExtrudeGeometry,
   Quaternion,
   Shape,
+  ShapeUtils,
   SphereGeometry,
+  Vector2,
   Vector3,
 } from 'three';
 import type { Axis, Vec3 } from './cube-math';
@@ -150,7 +152,8 @@ function extrudeBody(loop: Pt[], depth: number): ExtrudeGeometry {
     curveSegments: 4,
   });
 
-  geo.translate(0, 0, -depth - BEVEL_THICKNESS);
+  // Trasladar -depth - 2*BEVEL_THICKNESS deja la cara frontal en z = -0.04 (al ras del reverso del sticker).
+  geo.translate(0, 0, -depth - BEVEL_THICKNESS * 2);
   return geo;
 }
 
@@ -175,7 +178,7 @@ function extrudeBodyWithCavity(loop: Pt[], depth: number, kind: TileKind): Buffe
   const evaluator = new Evaluator();
   evaluator.useGroups = false;
   const result = evaluator.evaluate(bodyBrush, sphereBrush, SUBTRACTION);
-  const geometry = result.geometry;
+  const geometry = removeDegenerateTriangles(result.geometry);
   geometry.computeVertexNormals();
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
@@ -264,9 +267,62 @@ function miterPlanes(kind: 'edge' | 'corner'): MiterPlane[] {
   });
 }
 
-function clipPolygon(points: Vector3[], normal: Vector3, constant: number): Vector3[] {
+const MIN_TRIANGLE_AREA = 1e-7;
+const _edgeAB = new Vector3();
+const _edgeAC = new Vector3();
+const _cross = new Vector3();
+
+function isValidTriangle(a: Vector3, b: Vector3, c: Vector3): boolean {
+  _edgeAB.subVectors(b, a);
+  _edgeAC.subVectors(c, a);
+  _cross.crossVectors(_edgeAB, _edgeAC);
+  return 0.5 * _cross.length() > MIN_TRIANGLE_AREA;
+}
+
+export function removeDegenerateTriangles(geometry: BufferGeometry): BufferGeometry {
+  const source = geometry.index ? geometry.toNonIndexed() : geometry;
+  const pos = source.getAttribute('position');
+  const uv = source.getAttribute('uv');
+  const keptPos: number[] = [];
+  const keptUv: number[] = [];
+  const a = new Vector3();
+  const b = new Vector3();
+  const c = new Vector3();
+
+  for (let i = 0; i < pos.count; i += 3) {
+    a.fromBufferAttribute(pos, i);
+    b.fromBufferAttribute(pos, i + 1);
+    c.fromBufferAttribute(pos, i + 2);
+    if (!isValidTriangle(a, b, c)) continue;
+    keptPos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+    if (uv) {
+      for (let k = 0; k < 3; k++) keptUv.push(uv.getX(i + k), uv.getY(i + k));
+    } else {
+      keptUv.push(0, 0, 0, 0, 0, 0);
+    }
+  }
+
+  const result = new BufferGeometry();
+  result.setAttribute('position', new BufferAttribute(new Float32Array(keptPos), 3));
+  result.setAttribute('uv', new BufferAttribute(new Float32Array(keptUv), 2));
+  result.setIndex(Array.from({ length: keptPos.length / 3 }, (_, index) => index));
+  result.name = geometry.name;
+  result.userData = geometry.userData;
+  if (source !== geometry) source.dispose();
+  geometry.dispose();
+  return result;
+}
+
+function clipTriangleWithSegment(
+  points: Vector3[],
+  normal: Vector3,
+  constant: number,
+): { polygon: Vector3[]; capSegment?: [Vector3, Vector3] } {
   const inside = (point: Vector3) => normal.dot(point) >= constant - 1e-8;
   const output: Vector3[] = [];
+  let exitPt: Vector3 | undefined;
+  let enterPt: Vector3 | undefined;
+
   for (let i = 0; i < points.length; i++) {
     const current = points[i]!;
     const next = points[(i + 1) % points.length]!;
@@ -277,20 +333,127 @@ function clipPolygon(points: Vector3[], normal: Vector3, constant: number): Vect
       const end = normal.dot(next) - constant;
       const denom = start - end;
       const t = Math.abs(denom) < 1e-12 ? 0 : start / denom;
-      output.push(current.clone().lerp(next, t));
+      const hit = current.clone().lerp(next, t);
+      output.push(hit);
+      if (currentInside && !nextInside) exitPt = hit.clone();
+      else enterPt = hit.clone();
     }
     if (nextInside) output.push(next.clone());
   }
-  return output;
+
+  if (exitPt && enterPt && exitPt.distanceToSquared(enterPt) > 1e-14) {
+    return { polygon: output, capSegment: [enterPt, exitPt] };
+  }
+  return { polygon: output };
 }
 
-function emitPolygon(polygon: Vector3[], target: number[]) {
-  for (let k = 1; k < polygon.length - 1; k++) {
-    const a = polygon[0]!;
-    const b = polygon[k]!;
-    const c = polygon[k + 1]!;
-    target.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+function triangulateCapSegments(
+  segments: [Vector3, Vector3][],
+  normal: Vector3,
+  constant: number,
+): [Vector3, Vector3, Vector3][] {
+  if (segments.length < 3) return [];
+  const quant = (v: Vector3) => `${Math.round(v.x * 1e5)},${Math.round(v.y * 1e5)},${Math.round(v.z * 1e5)}`;
+  const adj = new Map<string, { to: Vector3; toKey: string; from: Vector3; used: boolean }[]>();
+  for (const [from, to] of segments) {
+    const fromKey = quant(from);
+    const toKey = quant(to);
+    if (fromKey === toKey) continue;
+    const list = adj.get(fromKey) ?? [];
+    list.push({ from, to, toKey, used: false });
+    adj.set(fromKey, list);
   }
+
+  const outNormal = normal.clone().normalize().negate();
+  const ref = Math.abs(outNormal.x) < 0.9 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0);
+  const u = new Vector3().crossVectors(outNormal, ref).normalize();
+  const v = new Vector3().crossVectors(outNormal, u).normalize();
+  const origin = normal.clone().normalize().multiplyScalar(constant);
+
+  const capTris: [Vector3, Vector3, Vector3][] = [];
+  for (const edges of adj.values()) {
+    for (const startEdge of edges) {
+      if (startEdge.used) continue;
+      startEdge.used = true;
+      const loop: Vector3[] = [startEdge.from];
+      let currKey = startEdge.toKey;
+      let guard = 0;
+      const startKey = quant(startEdge.from);
+      while (currKey !== startKey && guard++ < segments.length + 2) {
+        const nextList = adj.get(currKey);
+        const nextEdge = nextList?.find((e) => !e.used);
+        if (!nextEdge) break;
+        nextEdge.used = true;
+        loop.push(nextEdge.from);
+        currKey = nextEdge.toKey;
+      }
+      if (currKey !== startKey || loop.length < 3) continue;
+
+      const contour2D = loop.map((p) => {
+        const d = p.clone().sub(origin);
+        return new Vector2(d.dot(u), d.dot(v));
+      });
+      const faces = ShapeUtils.triangulateShape(contour2D, []);
+      for (const [i0, i1, i2] of faces) {
+        const p0 = loop[i0!]!;
+        const p1 = loop[i1!]!;
+        const p2 = loop[i2!]!;
+        if (!isValidTriangle(p0, p1, p2)) continue;
+        _edgeAB.subVectors(p1, p0);
+        _edgeAC.subVectors(p2, p0);
+        _cross.crossVectors(_edgeAB, _edgeAC);
+        if (_cross.dot(outNormal) >= 0) capTris.push([p0, p1, p2]);
+        else capTris.push([p0, p2, p1]);
+      }
+    }
+  }
+  return capTris;
+}
+
+function clipTrianglesByPlane(
+  tris: [Vector3, Vector3, Vector3][],
+  normal: Vector3,
+  constant: number,
+  capCut: boolean,
+): [Vector3, Vector3, Vector3][] {
+  const result: [Vector3, Vector3, Vector3][] = [];
+  const capSegments: [Vector3, Vector3][] = [];
+  for (const tri of tris) {
+    const { polygon, capSegment } = clipTriangleWithSegment(tri, normal, constant);
+    if (capCut && capSegment) capSegments.push(capSegment);
+    for (let k = 1; k < polygon.length - 1; k++) {
+      const a = polygon[0]!;
+      const b = polygon[k]!;
+      const c = polygon[k + 1]!;
+      if (isValidTriangle(a, b, c)) result.push([a, b, c]);
+    }
+  }
+  if (capCut && capSegments.length >= 3) {
+    result.push(...triangulateCapSegments(capSegments, normal, constant));
+  }
+  return result;
+}
+
+function extractTriangles(geometry: BufferGeometry): {
+  tris: [Vector3, Vector3, Vector3][];
+  disposeSource: () => void;
+} {
+  const source = geometry.index ? geometry.toNonIndexed() : geometry;
+  const position = source.getAttribute('position');
+  const tris: [Vector3, Vector3, Vector3][] = [];
+  for (let i = 0; i < position.count; i += 3) {
+    tris.push([
+      new Vector3(position.getX(i), position.getY(i), position.getZ(i)),
+      new Vector3(position.getX(i + 1), position.getY(i + 1), position.getZ(i + 1)),
+      new Vector3(position.getX(i + 2), position.getY(i + 2), position.getZ(i + 2)),
+    ]);
+  }
+  return {
+    tris,
+    disposeSource: () => {
+      if (source !== geometry) source.dispose();
+    },
+  };
 }
 
 function buildClipped(
@@ -314,43 +477,35 @@ function buildClipped(
 }
 
 function clipToMiter(geometry: BufferGeometry, planes: MiterPlane[]): BufferGeometry {
-  const source = geometry.index ? geometry.toNonIndexed() : geometry;
-  const position = source.getAttribute('position');
-  const clipped: number[] = [];
-  for (let i = 0; i < position.count; i += 3) {
-    let polygon = [0, 1, 2].map(
-      (offset) => new Vector3(position.getX(i + offset), position.getY(i + offset), position.getZ(i + offset)),
-    );
-    for (const plane of planes) {
-      polygon = clipPolygon(polygon, plane.normal, plane.constant);
-      if (polygon.length < 3) break;
-    }
-    if (polygon.length >= 3) emitPolygon(polygon, clipped);
+  const { tris: initialTris, disposeSource } = extractTriangles(geometry);
+  let tris = initialTris;
+  for (const plane of planes) {
+    tris = clipTrianglesByPlane(tris, plane.normal, plane.constant, true);
   }
-  if (source !== geometry) source.dispose();
+  const clipped: number[] = [];
+  for (const [a, b, c] of tris) {
+    clipped.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+  }
+  disposeSource();
   return buildClipped(geometry, clipped, false);
 }
 
 function clipOuterMiter(geometry: BufferGeometry, planes: MiterPlane[]): BufferGeometry {
-  const source = geometry.index ? geometry.toNonIndexed() : geometry;
-  const position = source.getAttribute('position');
+  const { tris: initialTris, disposeSource } = extractTriangles(geometry);
   const deeper = new Vector3(0, 0, -1);
   const shallower = new Vector3(0, 0, 1);
-  const clipped: number[] = [];
-  for (let i = 0; i < position.count; i += 3) {
-    const polygon = [0, 1, 2].map(
-      (offset) => new Vector3(position.getX(i + offset), position.getY(i + offset), position.getZ(i + offset)),
-    );
-    const deep = clipPolygon(polygon, deeper, -OUTER_MITER_Z);
-    if (deep.length >= 3) emitPolygon(deep, clipped);
-    let outer = clipPolygon(polygon, shallower, OUTER_MITER_Z);
-    for (const plane of planes) {
-      if (outer.length < 3) break;
-      outer = clipPolygon(outer, plane.normal, plane.constant);
-    }
-    if (outer.length >= 3) emitPolygon(outer, clipped);
+
+  const deepTris = clipTrianglesByPlane(initialTris, deeper, -OUTER_MITER_Z, true);
+  let outerTris = clipTrianglesByPlane(initialTris, shallower, OUTER_MITER_Z, true);
+  for (const plane of planes) {
+    outerTris = clipTrianglesByPlane(outerTris, plane.normal, plane.constant, true);
   }
-  if (source !== geometry) source.dispose();
+
+  const clipped: number[] = [];
+  for (const [a, b, c] of [...deepTris, ...outerTris]) {
+    clipped.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+  }
+  disposeSource();
   return buildClipped(geometry, clipped, true);
 }
 
