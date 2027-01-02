@@ -1497,7 +1497,7 @@ export class CubeEngine {
 
     const plastic = applyGanHoneycombMaterial(
       new MeshPhysicalMaterial({
-        color: "#17191d",
+        color: "#FF7F00",
         roughness: 0.52,
         metalness: 0.0,
         clearcoat: 0.28,
