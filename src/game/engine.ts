@@ -49,6 +49,7 @@ import {
 import { createNucleoCore } from "./nucleo-cube";
 import { FACE_HEX_GLOW } from "./palette";
 import { createEscenario } from "./escenario";
+import { applyGanHoneycombMaterial } from "./honeycomb";
 import { CubeOrbit } from "./orbit-math";
 import { convertToFacelets } from "./solver/facelet-converter";
 import { adaptKociembaMoves } from "./solver/move-adapter";
@@ -1494,14 +1495,16 @@ export class CubeEngine {
     this.cubeRoot.add(nucleo.group);
     this.pickTargets.push(...nucleo.group.children);
 
-    const plastic = new MeshPhysicalMaterial({
-      color: "#17191d",
-      roughness: 0.52,
-      metalness: 0.0,
-      clearcoat: 0.28,
-      clearcoatRoughness: 0.32,
-      envMapIntensity: 0.7,
-    });
+    const plastic = applyGanHoneycombMaterial(
+      new MeshPhysicalMaterial({
+        color: "#17191d",
+        roughness: 0.52,
+        metalness: 0.0,
+        clearcoat: 0.28,
+        clearcoatRoughness: 0.32,
+        envMapIntensity: 0.7,
+      }),
+    );
     this.mats.push(plastic);
 
     const stickerMats = new Map<string, MeshPhysicalMaterial>();
