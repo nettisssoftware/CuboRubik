@@ -194,6 +194,7 @@ export class CubeEngine {
   private readonly raycaster = new Raycaster();
   private readonly sfx = new Sfx();
   private readonly owned: Object3D[] = [];
+  private readonly pickTargets: Object3D[] = [];
   private readonly geos: { dispose: () => void }[] = [];
   private readonly mats: { dispose: () => void }[] = [];
 
@@ -207,6 +208,7 @@ export class CubeEngine {
   private readonly tmpQ2 = new Quaternion();
   private readonly screen = new Vector2();
   public onStateChange: (() => void) | null = null;
+  public onNeedsRender: (() => void) | null = null;
 
   phase: Phase = "ready";
 
@@ -381,6 +383,17 @@ export class CubeEngine {
     // La pared cilíndrica está a 11.2 unidades del centro: dejamos margen
     // suficiente para que la cámara nunca salga ni roce la superficie interior.
     return 10.45;
+  }
+
+  public isActive(): boolean {
+    return (
+      this.anim !== null ||
+      this.queue.length > 0 ||
+      this.slice !== null ||
+      this.orbiting ||
+      Math.abs(this.vTheta) >= 0.0001 ||
+      Math.abs(this.vPhi) >= 0.0001
+    );
   }
 
   tick(dt: number) {
@@ -740,6 +753,7 @@ export class CubeEngine {
       });
     }
     this.pump();
+    this.onNeedsRender?.();
     return true;
   }
   solveAsPlayer() {
@@ -1428,7 +1442,7 @@ export class CubeEngine {
 
     this.cubeRoot.updateMatrixWorld(true);
 
-    const hits = this.raycaster.intersectObjects(this.cubeRoot.children, true);
+    const hits = this.raycaster.intersectObjects(this.pickTargets, false);
     const hit = hits[0];
     if (!hit) return null;
 
@@ -1446,6 +1460,7 @@ export class CubeEngine {
     this.geos.push(...nucleo.geometries);
     this.mats.push(...nucleo.materials);
     this.cubeRoot.add(nucleo.group);
+    this.pickTargets.push(...nucleo.group.children);
 
     const plastic = new MeshPhysicalMaterial({
       color: "#17191d",
@@ -1583,8 +1598,14 @@ export class CubeEngine {
 
       mesh.traverse((object) => {
         if (object instanceof Mesh) {
-          object.castShadow = true;
-          object.receiveShadow = true;
+          if (object.userData.magneticRole) {
+            object.castShadow = false;
+            object.receiveShadow = false;
+          } else {
+            object.castShadow = true;
+            object.receiveShadow = true;
+            this.pickTargets.push(object);
+          }
         }
       });
 
@@ -1645,8 +1666,8 @@ export class CubeEngine {
     shadowLight.position.set(2.4, 3.05, 2.8);
     shadowLight.target.position.set(0, -1, 0);
     shadowLight.castShadow = true;
-    shadowLight.shadow.mapSize.width = 2048;
-    shadowLight.shadow.mapSize.height = 2048;
+    shadowLight.shadow.mapSize.width = 1024;
+    shadowLight.shadow.mapSize.height = 1024;
     shadowLight.shadow.camera.left = -6.5;
     shadowLight.shadow.camera.right = 6.5;
     shadowLight.shadow.camera.top = 6.5;

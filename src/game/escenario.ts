@@ -21,7 +21,7 @@ const ROOM_RADIUS = 11.2;
 const FLOOR_Y = -3.5;
 const CEILING_Y = 3.5;
 const ROOM_HEIGHT = CEILING_Y - FLOOR_Y;
-const CURVE_SEGMENTS = 256;
+const CURVE_SEGMENTS = 96;
 
 const OCEAN = new Color('#0200ff');
 const SKY = new Color('#0200ff');
@@ -133,7 +133,7 @@ export function createEscenario(): EscenarioBuild {
   const wall = new Mesh(wallGeometry, material);
   wall.name = 'escenario-pared-cilindrica';
   wall.position.y = (FLOOR_Y + CEILING_Y) / 2;
-  wall.castShadow = true;
+  wall.castShadow = false;
   wall.receiveShadow = true;
   group.add(wall);
 
@@ -143,7 +143,7 @@ export function createEscenario(): EscenarioBuild {
   floor.name = 'escenario-suelo';
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = FLOOR_Y;
-  floor.castShadow = true;
+  floor.castShadow = false;
   floor.receiveShadow = true;
   group.add(floor);
 
@@ -153,8 +153,8 @@ export function createEscenario(): EscenarioBuild {
   ceiling.name = 'escenario-techo';
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.y = CEILING_Y;
-  ceiling.castShadow = true;
-  ceiling.receiveShadow = true;
+  ceiling.castShadow = false;
+  ceiling.receiveShadow = false;
   group.add(ceiling);
 
   return { group, geometries, materials: [material], textures: [] };

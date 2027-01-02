@@ -67,19 +67,25 @@ export function createGanGeometries(): GanGeos {
     edge: clipToMiter(extrudeSticker(loopEdge), edgeMiter),
     corner: clipToMiter(extrudeSticker(loopCorner), cornerMiter),
   };
-  const magneticBody = createIntegratedMagneticBodies(body.edge, body.corner);
   const cubieBody = createSolidCubieBodies(body.center, body.edge, body.corner);
+  const all: BufferGeometry[] = [
+    ...Object.values(body),
+    ...Object.values(cubieBody),
+    ...Object.values(sticker),
+  ];
+  let cachedMagneticBody: GanGeos['magneticBody'] | null = null;
   return {
     body,
-    magneticBody,
+    get magneticBody() {
+      if (!cachedMagneticBody) {
+        cachedMagneticBody = createIntegratedMagneticBodies(body.edge, body.corner);
+        all.push(...Object.values(cachedMagneticBody));
+      }
+      return cachedMagneticBody;
+    },
     cubieBody,
     sticker,
-    all: [
-      ...Object.values(body),
-      ...Object.values(magneticBody),
-      ...Object.values(cubieBody),
-      ...Object.values(sticker),
-    ],
+    all,
   };
 }
 

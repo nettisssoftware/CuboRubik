@@ -16,7 +16,7 @@ type Props = {
 };
 
 function Scene(props: Props) {
-  const { gl, camera, scene, size } = useThree();
+  const { gl, camera, scene, size, invalidate } = useThree();
   const propsRef = useRef(props);
   propsRef.current = props;
   const engineRef = useRef<CubeEngine | null>(null);
@@ -36,6 +36,7 @@ function Scene(props: Props) {
       },
     });
     engineRef.current = engine;
+    engine.onNeedsRender = () => invalidate();
     const initialSettings = propsRef.current.settings;
     engine.initSettings({
       cameraSensitivity: initialSettings.cameraSensitivity,
@@ -48,22 +49,45 @@ function Scene(props: Props) {
     if (initialSettings.savedGame) engine.loadSaveState(initialSettings.savedGame);
 
     propsRef.current.onApi({
-      start: () => engine.start(),
-      replay: () => engine.replay(),
+      start: () => {
+        engine.start();
+        invalidate();
+      },
+      replay: () => {
+        engine.replay();
+        invalidate();
+      },
       setSensitivity: (value) => engine.setSensitivity(value),
       setMoveSensitivity: (value) => engine.setMoveSensitivity(value),
       setSfxEnabled: (enabled) => engine.setSfxEnabled(enabled),
       setReducedMotion: (enabled) => engine.setReducedMotion(enabled),
       setHaptics: (enabled) => engine.setHaptics(enabled),
-      solve: () => engine.solve(),
+      solve: () => {
+        invalidate();
+        return engine.solve();
+      },
     });
 
     const element = gl.domElement;
-    const keydown = (event: KeyboardEvent) => engine.onKeyDown(event);
-    const down = (event: PointerEvent) => engine.onPointerDown(event);
-    const move = (event: PointerEvent) => engine.onPointerMove(event);
-    const up = (event: PointerEvent) => engine.onPointerUp(event);
-    const cancel = (event: PointerEvent) => engine.onPointerCancel(event);
+    const keydown = (event: KeyboardEvent) => {
+      if (engine.onKeyDown(event)) invalidate();
+    };
+    const down = (event: PointerEvent) => {
+      engine.onPointerDown(event);
+      invalidate();
+    };
+    const move = (event: PointerEvent) => {
+      engine.onPointerMove(event);
+      if (engine.isActive()) invalidate();
+    };
+    const up = (event: PointerEvent) => {
+      engine.onPointerUp(event);
+      invalidate();
+    };
+    const cancel = (event: PointerEvent) => {
+      engine.onPointerCancel(event);
+      invalidate();
+    };
     const preventMenu = (event: Event) => event.preventDefault();
     const preventTouchScroll = (event: TouchEvent) => event.preventDefault();
     window.addEventListener("keydown", keydown);
@@ -73,6 +97,7 @@ function Scene(props: Props) {
     window.addEventListener("pointercancel", cancel);
     element.addEventListener("contextmenu", preventMenu);
     element.addEventListener("touchmove", preventTouchScroll, { passive: false });
+    invalidate();
 
     return () => {
       window.removeEventListener("keydown", keydown);
@@ -84,10 +109,18 @@ function Scene(props: Props) {
       element.removeEventListener("touchmove", preventTouchScroll);
       if (readyRafRef.current !== null) cancelAnimationFrame(readyRafRef.current);
       readyRafRef.current = null;
+      engine.onNeedsRender = null;
       engine.dispose();
       engineRef.current = null;
     };
-  }, [gl, camera, scene]);
+  }, [gl, camera, scene, invalidate]);
+
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.setViewport(size.width, size.height);
+    invalidate();
+  }, [size.width, size.height, invalidate]);
 
   useEffect(() => {
     const engine = engineRef.current;
@@ -108,8 +141,8 @@ function Scene(props: Props) {
   useFrame((_, dt) => {
     const engine = engineRef.current;
     if (!engine) return;
-    engine.setViewport(size.width, size.height);
     engine.tick(dt);
+    if (engine.isActive()) invalidate();
     // El overlay se retira después de que al menos un frame del cubo ya se dibujó.
     if (!readyNotifiedRef.current && readyRafRef.current === null) {
       readyRafRef.current = requestAnimationFrame(() => {
@@ -127,8 +160,9 @@ function Scene(props: Props) {
 export function CubeStage(props: Props) {
   return (
     <Canvas
+      frameloop="demand"
       shadows
-      dpr={[1, 3]}
+      dpr={[1, 2]}
       camera={{ fov: 48, near: 0.1, far: 100, position: [0, 0.25, 9.4] }}
       gl={{
         antialias: true,
