@@ -1476,13 +1476,13 @@ export class CubeEngine {
     for (const [id, hex] of Object.entries(FACE_HEX_GLOW)) {
       const mat = new MeshPhysicalMaterial({
         color: hex,
-        roughness: 0.28,
+        roughness: 0.0,
         metalness: 0.0,
         ior: 1.45,
-        clearcoat: 0.32,
-        clearcoatRoughness: 0.22,
-        specularIntensity: 0.35,
-        envMapIntensity: 0.8,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.5,
+        specularIntensity: 0.65,
+        envMapIntensity: 0.9,
       });
       stickerMats.set(id, mat);
       this.mats.push(mat);
@@ -1523,13 +1523,13 @@ export class CubeEngine {
           mat = new MeshPhysicalMaterial({
             color: "#ffffff",
             map: this.logoTexture,
-            roughness: 0.28,
+            roughness: 0.0,
             metalness: 0.0,
             ior: 1.45,
-            clearcoat: 0.32,
-            clearcoatRoughness: 0.22,
-            specularIntensity: 0.35,
-            envMapIntensity: 0.8,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.5,
+            specularIntensity: 0.65,
+            envMapIntensity: 0.9,
           });
 
           // Registrar el material para su gestión.
