@@ -1,4 +1,4 @@
-import { faceColor, type Cubie, type FaceColor, type Vec3 } from "../cube-math";
+import { faceColor, type Cubie, type FaceColor, type Vec3 } from "../cube-math.ts";
 import type { FaceletConversion, FaceNormalMap, SolverFace } from "./solver-types";
 
 const COLOR_FACE: Record<FaceColor, SolverFace> = {

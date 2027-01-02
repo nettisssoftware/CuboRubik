@@ -52,7 +52,7 @@ import { createEscenario } from "./escenario";
 import { CubeOrbit } from "./orbit-math";
 import { convertToFacelets } from "./solver/facelet-converter";
 import { adaptKociembaMoves } from "./solver/move-adapter";
-import { solveWithKociemba } from "./solver/kociemba";
+import { solveWithKociemba, warmupKociemba } from "./solver/kociemba";
 
 export type Phase = "ready" | "scrambling" | "playing" | "won";
 
@@ -222,6 +222,8 @@ export class CubeEngine {
 
   private history: MoveHistoryEntry[] = [];
   private assistedSolving = false;
+  private solving = false;
+  private solveRequestId = 0;
   private solverMoveSteps: number[] = [];
   private currentSolverDisplayMoves: string[] = [];
   private solverMoveIndex = 0;
@@ -409,13 +411,17 @@ export class CubeEngine {
 
   start() {
     if (this.phase !== "ready") return;
+    this.solveRequestId++;
     this.sfx.unlock();
+    warmupKociemba();
     this.beginScramble();
   }
 
   replay() {
     if (this.phase !== "won") return;
+    this.solveRequestId++;
     this.sfx.unlock();
+    warmupKociemba();
     this.beginScramble();
   }
 
@@ -669,6 +675,7 @@ export class CubeEngine {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.solveRequestId++;
 
     if (this.logoImage) {
       this.logoImage.onload = null;
@@ -696,65 +703,90 @@ export class CubeEngine {
   }
 
   async solve(): Promise<boolean> {
-    if (this.phase !== "playing" || this.anim !== null || this.queue.length > 0 ||
-        this.slice !== null || this.mode === "slice" || isSolved(this.pieces)) return false;
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-    const cloneState = (): Cubie[] => this.pieces.map((piece) => ({
-      home: [...piece.home] as Vec3,
-      pos: [...piece.pos] as Vec3,
-      ori: piece.ori.map((vector) => [...vector] as Vec3) as Cubie["ori"],
-    }));
-    const validSolution = (moves: MoveHistoryEntry[]) => {
-      if (!moves.length) return false;
-      const state = cloneState();
-      for (const move of moves) applyQuarters(state, move.axis, move.layer, move.quarters);
-      return isSolved(state);
-    };
-    let solution: MoveHistoryEntry[] | null = null;
-    let displayMoves: string[] = [];
+    if (this.solving || this.disposed || this.phase !== "playing" || this.anim !== null ||
+        this.queue.length > 0 || this.slice !== null || this.mode === "slice" ||
+        isSolved(this.pieces)) return false;
+
+    const requestId = ++this.solveRequestId;
+    const historyLength = this.history.length;
+    const isStale = () =>
+      this.disposed ||
+      requestId !== this.solveRequestId ||
+      this.phase !== "playing" ||
+      this.anim !== null ||
+      this.queue.length > 0 ||
+      this.slice !== null ||
+      this.mode === "slice" ||
+      this.history.length !== historyLength ||
+      isSolved(this.pieces);
+
+    this.solving = true;
     try {
-      const converted = convertToFacelets(this.pieces);
-      const algorithm = solveWithKociemba(converted.facelets);
-      const candidate = adaptKociembaMoves(algorithm, converted.faceNormals);
-      if (validSolution(candidate)) {
-        solution = candidate;
-        displayMoves = algorithm.trim().split(/\s+/).filter(Boolean);
+      const cloneState = (): Cubie[] => this.pieces.map((piece) => ({
+        home: [...piece.home] as Vec3,
+        pos: [...piece.pos] as Vec3,
+        ori: piece.ori.map((vector) => [...vector] as Vec3) as Cubie["ori"],
+      }));
+      const validSolution = (moves: MoveHistoryEntry[]) => {
+        if (!moves.length) return false;
+        const state = cloneState();
+        for (const move of moves) applyQuarters(state, move.axis, move.layer, move.quarters);
+        return isSolved(state);
+      };
+
+      let solution: MoveHistoryEntry[] | null = null;
+      let displayMoves: string[] = [];
+      try {
+        const converted = convertToFacelets(this.pieces);
+        const algorithm = await solveWithKociemba(converted.facelets);
+        if (isStale()) return false;
+        const candidate = adaptKociembaMoves(algorithm, converted.faceNormals);
+        if (validSolution(candidate)) {
+          solution = candidate;
+          displayMoves = algorithm.trim().split(/\s+/).filter(Boolean);
+        }
+      } catch {
+        // Los estados no normalizables o fallos del worker usan la inversión exacta del historial.
       }
-    } catch {
-      // Los estados no normalizables usan la inversión exacta del historial.
+
+      if (isStale()) return false;
+
+      if (!solution) {
+        const candidate = this.history.slice().reverse().map((move) => ({ ...move, quarters: -move.quarters }));
+        if (!validSolution(candidate)) return false;
+        solution = candidate;
+        displayMoves = candidate.map(formatInternalMove);
+      }
+
+      this.mode = "none";
+      this.orbiting = false;
+      this.vTheta = 0;
+      this.vPhi = 0;
+      this.pointers.clear();
+      this.pendingPiece = null;
+      this.assistedSolving = true;
+      this.solverMoveSteps = solution.map((move) => Math.abs(normalizeQuarters(move.quarters)));
+      this.currentSolverDisplayMoves = displayMoves;
+      this.solverMoveIndex = 0;
+      this.solverMoveRemaining = this.solverMoveSteps[0] ?? 0;
+      this.hooks.onSolverSequence(displayMoves, 0);
+      for (const move of solution) {
+        const quarters = normalizeQuarters(move.quarters);
+        if (quarters === 0) continue;
+        this.queue.push({
+          axis: move.axis,
+          layer: move.layer,
+          quarters,
+          user: false,
+          sound: true,
+        });
+      }
+      this.pump();
+      this.onNeedsRender?.();
+      return true;
+    } finally {
+      this.solving = false;
     }
-    if (!solution) {
-      const candidate = this.history.slice().reverse().map((move) => ({ ...move, quarters: -move.quarters }));
-      if (!validSolution(candidate)) return false;
-      solution = candidate;
-      displayMoves = candidate.map(formatInternalMove);
-    }
-    this.mode = "none";
-    this.orbiting = false;
-    this.vTheta = 0;
-    this.vPhi = 0;
-    this.pointers.clear();
-    this.pendingPiece = null;
-    this.assistedSolving = true;
-    this.solverMoveSteps = solution.map((move) => Math.abs(normalizeQuarters(move.quarters)));
-    this.currentSolverDisplayMoves = displayMoves;
-    this.solverMoveIndex = 0;
-    this.solverMoveRemaining = this.solverMoveSteps[0] ?? 0;
-    this.hooks.onSolverSequence(displayMoves, 0);
-    for (const move of solution) {
-      const quarters = normalizeQuarters(move.quarters);
-      if (quarters === 0) continue;
-      this.queue.push({
-        axis: move.axis,
-        layer: move.layer,
-        quarters,
-        user: false,
-        sound: true,
-      });
-    }
-    this.pump();
-    this.onNeedsRender?.();
-    return true;
   }
   solveAsPlayer() {
     if (this.anim || this.mode === "slice") return;
@@ -1728,6 +1760,7 @@ export class CubeEngine {
 
     this.syncAll();
     this.hooks.onPhase(this.phase);
+    if (this.phase === "playing") warmupKociemba();
   }
 
   public initSettings(settings: {
